@@ -1,3 +1,4 @@
+import { normalizeDateToIso } from '@/lib/utils';
 import { COMPANY_REGISTRATION_KEY, SHARED_FIELD_KEYS, type InitializationState } from '../state/initializationReducer';
 
 export { COMPANY_REGISTRATION_KEY, isMaskedValue, lockedCoverValues, REGISTRATION_LOCKED_COVER_FIELDS } from '../state/initializationReducer';
@@ -85,6 +86,16 @@ export function withoutSharedFields(values: Record<string, string | number>): Re
  */
 export function officerRows(rows: Record<string, string | number>[]): Record<string, string | number>[] {
   return rows.filter(row => 'ROW_TITLE' in row || 'ROW_NAME' in row);
+}
+
+/**
+ * 登記事項表上的核准日期（APPROVED_ON）。它是「設立或最近一次變更登記」的核准日，
+ * 老公司剛變更過登記也會是近期的日期，所以只拿來當預設值，不能當成設立日期。
+ * 沒辨識過或格式解析不出來回 null。
+ */
+export function registrationApprovedDate(reports: InitializationState['reports']): Date | null {
+  const iso = normalizeDateToIso(String(reports[COMPANY_REGISTRATION_KEY]?.fields.APPROVED_ON?.value ?? ''));
+  return iso ? new Date(`${iso}T00:00:00`) : null;
 }
 
 /** 登記事項表是否已經辨識過（重新整理後也要看得出來，所以由 state 推導而不是元件 state） */

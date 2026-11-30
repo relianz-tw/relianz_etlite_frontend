@@ -1,17 +1,15 @@
 'use client';
 
 import { useInitialization } from '../../state/InitializationContext';
-import { FORM_LIST, buildReportPages, describePeriods, getOpenYearOptions, isFormApplicable, isSoleOrPartnership, resolveToday, toGregorianYear } from '../../reports';
+import { FORM_LIST, buildReportPages, describePeriods, getOpenYearOptions, isFormApplicable, isSoleOrPartnership, registrationApprovedDate, resolveToday, toGregorianYear } from '../../reports';
 import { StepPageHeader, type StepNavProps } from '@/components/initialization/StepPageHeader';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import DatePicker from '@/components/ui/DatePicker';
-import SegmentedControl from '@/components/ui/SegmentedControl';
 import TextInput from '@/components/ui/TextInput';
 import { cn, formatLocalDate } from '@/lib/utils';
-import { useIsNavDesktop } from '@/lib/useNavBreakpoint';
 import { CircleCheck } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { OperatingStatus } from '../../state/initializationReducer';
 
 // 測試用「模擬今天日期」只在開發環境顯示；其他環境（如 staging）需設 NEXT_PUBLIC_ENABLE_DATE_SIMULATOR=true 才開
@@ -22,6 +20,29 @@ const STATUS_OPTIONS: { value: Exclude<OperatingStatus, null>; title: string; de
   { value: 'over_one_year', title: '穩定經營超過一年以上', desc: '已有前一年度的結算申報資料' },
 ];
 
+
+/** 核准日期距今已滿一年（營運狀況的預設判斷） */
+function isOverOneYearSince(date: Date, today: Date): boolean {
+  return new Date(date.getFullYear() + 1, date.getMonth(), date.getDate()) <= today;
+}
+
+/** 單選卡片：營運狀況與開帳年度共用同一種樣式 */
+function RadioCard({ name, checked, title, desc, onSelect }: { name: string; checked: boolean; title: string; desc: ReactNode; onSelect: () => void }) {
+  return (
+    <label
+      className={cn(
+        'flex cursor-pointer items-start gap-3 rounded-lg border-[1.5px] p-4 transition-colors',
+        checked ? 'border-brand-blue bg-brand-blue/5' : 'border-neutral-blue-gray/50 bg-white hover:border-brand-blue'
+      )}
+    >
+      <input type='radio' name={name} className='mt-1 h-[18px] w-[18px] shrink-0 accent-brand-blue' checked={checked} onChange={onSelect} />
+      <span className='flex min-w-0 flex-col gap-0.5'>
+        <span className='text-[15px] font-bold text-neutral-dark'>{title}</span>
+        <span className='text-[13px] text-neutral-mid'>{desc}</span>
+      </span>
+    </label>
+  );
+}
 
 /** 步驟編號圓章：已完成為實心藍，進行中為藍框 */
 function StepBadge({ n, done }: { n: number; done: boolean }) {
@@ -39,11 +60,20 @@ function StepBadge({ n, done }: { n: number; done: boolean }) {
 
 export function Step2Operating() {
   const { state, dispatch } = useInitialization();
-  const isNavDesktop = useIsNavDesktop();
   // 使用者想改成的年度；已有辨識過的文件時，先跳提示確認才會真的變更
   const [pendingYear, setPendingYear] = useState<number | null>(null);
 
   const today = resolveToday(state.simulatedDate);
+
+  // 登記事項表辨識到核准日期時，依它距今滿不滿一年先幫使用者選好營運狀況（只在還沒選過時）。
+  // 那是「設立或最近一次變更登記」的日期，老公司剛變更過也會很近，所以只是預設值，使用者可自行改。
+  const approvedOn = registrationApprovedDate(state.reports);
+  useEffect(() => {
+    if (state.operatingStatus !== null || !approvedOn) return;
+    dispatch({ type: 'SET_OPERATING_STATUS', payload: isOverOneYearSince(approvedOn, today) ? 'over_one_year' : 'under_one_year' });
+    // approvedOn 每次 render 都是新的 Date 物件，用時間戳當依賴
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [approvedOn?.getTime(), state.operatingStatus, dispatch]);
   const yearOptions = getOpenYearOptions(today);
   // 只有一個年度可選時沒有選擇的必要，直接帶入（含修正 sessionStorage 還原的舊年度）
   const onlyYear = yearOptions.length === 1 ? yearOptions[0] : null;
@@ -177,35 +207,26 @@ export function Step2Operating() {
             <h2 className='text-lg font-bold text-neutral-dark'>請選擇您的營運狀況</h2>
           </div>
           <div role='radiogroup' aria-label='營運狀況' className='grid grid-cols-1 gap-3 nav:grid-cols-2'>
-            {STATUS_OPTIONS.map(option => {
-              const selected = state.operatingStatus === option.value;
-              return (
-                <label
-                  key={option.value}
-                  className={cn(
-                    'flex cursor-pointer items-start gap-3 rounded-lg border-[1.5px] p-4 transition-colors',
-                    selected ? 'border-brand-blue bg-brand-blue/5' : 'border-neutral-blue-gray/50 bg-white hover:border-brand-blue'
-                  )}
-                >
-                  <input
-                    type='radio'
-                    name='operatingStatus'
-                    className='mt-1 h-[18px] w-[18px] shrink-0 accent-brand-blue'
-                    checked={selected}
-                    onChange={() => {
-                      // 從穩定經營切回未滿一年時，清掉自動帶入的基準日，改由使用者自己選
-                      if (option.value === 'under_one_year' && isOverOneYear) dispatch({ type: 'SET_BALANCE_BASE_DATE', payload: '' });
-                      dispatch({ type: 'SET_OPERATING_STATUS', payload: option.value });
-                    }}
-                  />
-                  <span className='flex flex-col gap-0.5'>
-                    <span className='text-[15px] font-bold text-neutral-dark'>{option.title}</span>
-                    <span className='text-[13px] text-neutral-mid'>{option.desc}</span>
-                  </span>
-                </label>
-              );
-            })}
+            {STATUS_OPTIONS.map(option => (
+              <RadioCard
+                key={option.value}
+                name='operatingStatus'
+                checked={state.operatingStatus === option.value}
+                title={option.title}
+                desc={option.desc}
+                onSelect={() => {
+                  // 從穩定經營切回未滿一年時，清掉自動帶入的基準日，改由使用者自己選
+                  if (option.value === 'under_one_year' && isOverOneYear) dispatch({ type: 'SET_BALANCE_BASE_DATE', payload: '' });
+                  dispatch({ type: 'SET_OPERATING_STATUS', payload: option.value });
+                }}
+              />
+            ))}
           </div>
+          {approvedOn && (
+            <p className='text-[13px] text-neutral-mid'>
+              已依登記事項表的核准日期（{formatLocalDate(approvedOn)}）自動選擇。那是設立或最近一次變更登記的日期，若與實際營運狀況不符請直接改選。
+            </p>
+          )}
         </div>
 
         {/* 開帳年度與開帳基準日在桌面並排，手機直向堆疊 */}
@@ -232,14 +253,18 @@ export function Step2Operating() {
                 </span>
               </div>
             ) : (
-              <SegmentedControl
-              size='lg'
-              // 手機寬度每個選項只有約 120px，「2025 年（民國 114 年）」放不下，允許換行並縮小字級
-              wrapOptions={!isNavDesktop}
-              options={yearOptions.map(year => ({ value: String(year), label: `${toGregorianYear(year)} 年（民國 ${year} 年）` }))}
-              value={state.openYear === null ? '' : String(state.openYear)}
-              onChange={value => handleSelectYear(Number(value))}
-              />
+              <div role='radiogroup' aria-label='開帳年度' className='grid grid-cols-1 gap-3 nav:grid-cols-2'>
+                {yearOptions.map(year => (
+                  <RadioCard
+                    key={year}
+                    name='openYear'
+                    checked={state.openYear === year}
+                    title={`${toGregorianYear(year)} 年`}
+                    desc={`民國 ${year} 年`}
+                    onSelect={() => handleSelectYear(year)}
+                  />
+                ))}
+              </div>
             )}
           </div>
         )}
