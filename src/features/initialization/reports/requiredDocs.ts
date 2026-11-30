@@ -24,8 +24,11 @@ export interface RequiredDoc {
 
 type DocsState = Pick<InitializationState, 'reportPages' | 'vatChoices' | 'reports' | 'formSources'>;
 
-/** 開帳流程自動勾選、使用者沒碰過的欄位（損益表的組織種類，見 reducer 的 applyOrgType） */
-const AUTO_FILLED_FIELD_KEYS = Object.values(ORG_TYPE_FIELD);
+/**
+ * 開帳流程自動勾選、使用者沒碰過的欄位（損益表的組織種類，見 reducer 的 applyOrgType）。
+ * HDR_ 開頭的公司識別欄位不在這裡，它們由 isPageFilled 一律排除。
+ */
+export const AUTO_FILLED_FIELD_KEYS = Object.values(ORG_TYPE_FIELD);
 
 /** 登記事項表的董監事會自動帶進投資人明細表（見 useRegistrationIdentify 的 applyToInvestors） */
 const INVESTORS_CODE = 'CIT_INVESTORS';

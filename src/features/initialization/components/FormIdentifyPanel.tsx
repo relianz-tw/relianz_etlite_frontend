@@ -2,14 +2,14 @@
 
 import { useReference } from '../reference/ReferenceContext';
 import { useInitialization } from '../state/InitializationContext';
-import { FORM_LIST, buildRequiredDocs, formatPeriodLabel, getCurrentOpenYear, getVatReportKey, isMaskedValue, lockedCoverValues, resolveToday } from '../reports';
+import { AUTO_FILLED_FIELD_KEYS, FORM_LIST, buildRequiredDocs, formatPeriodLabel, getCurrentOpenYear, getVatReportKey, isMaskedValue, lockedCoverValues, resolveToday } from '../reports';
 import { hasValue, sameValue, toLocations, toRowValues, toValueMap } from '../reports/identifiedValues';
 import { identifiedImageUrl, identifyCit, type IdentifiedForm } from '@/api/peit';
 import Button from '@/components/ui/Button';
 import { getFriendlyErrorMessage } from '@/lib/errors';
 import { toJpegFile } from '@/lib/imageToJpeg';
-import { Loader2, Plus, TriangleAlert, Upload } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { Loader2, TriangleAlert, Upload } from 'lucide-react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { ImportOverwriteDialog } from './ImportOverwriteDialog';
 import { toast } from 'sonner';
 
@@ -29,8 +29,16 @@ interface FormIdentifyPanelProps {
   vatPeriod?: boolean;
   /** 目前頁面的 key；401／403 上傳的檔案一律掛在這一頁供預覽 */
   pageKey?: string;
-  /** 還沒有檔案時畫整行虛線上傳框；已經有檔案時只畫一顆「新增檔案」按鈕（檔案本身由 SourceUploadSection 呈現） */
-  variant?: 'dropzone' | 'button';
+  /**
+   * 還沒有檔案時畫整行虛線上傳框（dropzone）；已經有檔案時改成 status：
+   * 這裡只留隱藏的 file input 與辨識狀態訊息，「新增檔案」按鈕由檔案卡片那一排自己畫。
+   * 這樣這個元件不會因為「有沒有檔案」而換位置——換位置會重新掛載，辨識中的狀態就沒了。
+   */
+  variant?: 'dropzone' | 'status';
+  /** 把「開啟檔案選擇器」掛到這個 ref 上，給外面的「新增檔案」按鈕用 */
+  openPickerRef?: MutableRefObject<(() => void) | null>;
+  /** 辨識中與否往上通知，讓外面的按鈕跟著停用 */
+  onRecognizingChange?: (recognizing: boolean) => void;
 }
 
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'heic', 'heif'];
@@ -46,7 +54,7 @@ const VAT_SOURCE_ID = 'vat-upload';
  * 逐頁表單的「上傳辨識」入口（選填），由 SourceUploadSection 擺在頁首卡片下方：上傳一份 PDF 或圖片（JPG／PNG／HEIC，PNG、HEIC 先轉成 JPG）後呼叫 cit/identify，
  * 回傳中所有 present 的表都會一併套用（含其他頁），使用者也可略過直接手動輸入。
  */
-export function FormIdentifyPanel({ required = false, vatPeriod = false, pageKey, variant = 'dropzone' }: FormIdentifyPanelProps) {
+export function FormIdentifyPanel({ required = false, vatPeriod = false, pageKey, variant = 'dropzone', openPickerRef, onRecognizingChange }: FormIdentifyPanelProps) {
   const { state, dispatch, setVatUpload, vatUploads, pendingVatForms, setPendingVatForm, clearPendingVatForm } = useInitialization();
   const { addSourceFile, sourceFiles } = useReference();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -81,18 +89,20 @@ export function FormIdentifyPanel({ required = false, vatPeriod = false, pageKey
   /**
    * 這次辨識會不會蓋掉「已經帶入過或手填過、而且值不同」的資料（現有為空白或值相同的不算）；
    * 表格列整批取代，現有列有資料且與辨識結果不同也算。只有這種情況才問使用者要不要覆蓋。
-   * 公司基本資料欄位不列入判斷：那幾格由登記事項表鎖定、辨識值本來就不會蓋進去（見 reducer 的
-   * APPLY_IDENTIFIED_FORM），拿它去問等於每次上傳都跳視窗，而且問的是一件不會發生的事。
+   *
+   * 不列入判斷的欄位（與文件備齊清單的「有沒有資料」同一套判準）：
+   * - HDR_ 開頭的公司識別欄位：由登記事項表鎖定、付款資料帶入，再由 setReportFieldSynced 跨表同步，
+   *   不是使用者在這張表上填的。拿它去問等於每次上傳都跳視窗，問的也不是使用者在意的事。
+   * - 損益表的組織種類：依公司名稱推出組織型態後自動勾的（見 reducer 的 applyOrgType）。
    */
   const willOverwrite = (forms: IdentifiedForm[]): boolean => {
-    const locked = lockedCoverValues(state.reports);
     return forms.some(form => {
       const reportId = reportIdOf(form);
       if (!reportId) return false;
       const current = state.reports[reportId];
       const values = toValueMap(form.fields);
       const fieldConflict = form.fields.some(f => {
-        if (locked && f.fieldCode in locked) return false;
+        if (f.fieldCode.startsWith('HDR_') || AUTO_FILLED_FIELD_KEYS.includes(f.fieldCode)) return false;
         const next = values[f.fieldCode];
         const existing = current?.fields[f.fieldCode]?.value;
         return next !== undefined && hasValue(existing) && !sameValue(existing, next);
@@ -242,20 +252,22 @@ export function FormIdentifyPanel({ required = false, vatPeriod = false, pageKey
       // 確定是別期的檔案不留在這一頁（資料與檔案一起等使用者切過去），其餘情形
       // ——辨識成功、判不出期別、辨識失敗——都掛著讓使用者自己核對，防辨識失誤
       if (vatPeriod && pageKey && !outcomes.some(o => o.deferred)) setVatUpload(pageKey, file);
+      // 後端每一份文件各自回失敗原因（如「申報年度不符，應為 114，辨識為 113」），逐份照實顯示；
+      // 只講「N 份辨識失敗」使用者不知道該換哪份檔案、也不知道是不是年度傳錯
       const notes = [
         ...outcomes.flatMap(o => (o.skipped ? [o.skipped] : [])),
-        ...(failedForms.length > 0 ? [`${failedForms.length} 份文件辨識失敗，請手動輸入`] : []),
+        ...failedForms.map(f => `${f.formName || f.formCode}：${f.errorMessage || '辨識失敗'}`),
       ];
 
       if (appliedCount === 0) {
         // 有略過／失敗原因就照實顯示；完全沒抓到東西則用提醒樣式（非錯誤）
         setStatus(notes.length > 0 ? 'error' : 'empty');
-        setMessage(notes.join('；'));
+        setMessage(notes.join('\n'));
         return;
       }
       setStatus('done');
       // 帶入了哪幾份由下方的文件備齊清單（RequiredDocsChecklist）呈現，這裡只留部分略過或失敗的紅字提醒
-      setMessage(notes.join('；'));
+      setMessage(notes.join('\n'));
       toast.success(`辨識完畢，已帶入 ${appliedCount} 份文件`);
       if (companyMismatch) toast.warning('這份文件的公司基本資料和登記事項表不一致，已保留登記事項表的內容，詳情見該頁上方提醒');
     } catch (err) {
@@ -268,11 +280,23 @@ export function FormIdentifyPanel({ required = false, vatPeriod = false, pageKey
 
   const recognizing = status === 'recognizing';
 
+  // 開啟檔案選擇器與辨識狀態都要給外面的「新增檔案」按鈕用（見 variant 的說明）
+  useEffect(() => {
+    if (!openPickerRef) return;
+    openPickerRef.current = () => inputRef.current?.click();
+    return () => {
+      openPickerRef.current = null;
+    };
+  }, [openPickerRef]);
+  useEffect(() => {
+    onRecognizingChange?.(recognizing);
+  }, [recognizing, onRecognizingChange]);
+
   return (
     <div className='flex min-w-0 flex-col gap-1'>
-      {variant === 'button' ? (
-        // 已經有檔案：檔案本身是主角，這裡只留一顆再上傳的按鈕（辨識中改顯示進度，按鈕暫時收起）
-        recognizing ? (
+      {variant === 'status' ? (
+        // 已經有檔案：檔案本身是主角，這裡只在辨識中顯示進度（按鈕在檔案那一排）
+        recognizing && (
           <span className='flex flex-col items-end gap-0.5'>
             <span className='flex items-center gap-2 text-sm text-neutral-mid'>
               <Loader2 size={16} className='shrink-0 animate-spin text-brand-blue' />
@@ -280,10 +304,6 @@ export function FormIdentifyPanel({ required = false, vatPeriod = false, pageKey
             </span>
             <span className='text-xs text-neutral-mid'>{IDENTIFY_WAIT_NOTE}</span>
           </span>
-        ) : (
-          <Button variant='outline' size='sm' icon={Plus} onClick={() => inputRef.current?.click()} className='min-h-11 self-end nav:min-h-0'>
-            {vatPeriod ? '重新上傳' : '新增檔案'}
-          </Button>
         )
       ) : (
         <div
@@ -349,7 +369,8 @@ export function FormIdentifyPanel({ required = false, vatPeriod = false, pageKey
       {(status === 'error' || (status === 'done' && message)) && (
         <p className='flex items-start gap-1.5 text-xs text-semantic-error'>
           <TriangleAlert size={14} className='mt-0.5 shrink-0' />
-          <span>{message}</span>
+          {/* 每一份文件的失敗原因各自一行 */}
+          <span className='whitespace-pre-line'>{message}</span>
         </p>
       )}
       <ImportOverwriteDialog

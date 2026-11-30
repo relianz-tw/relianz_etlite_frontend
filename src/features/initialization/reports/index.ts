@@ -7,7 +7,7 @@ export { buildReportPage, omitFields, isAmountType } from './paperLayout';
 export * from './reportPages';
 export { FORM_LIST, CIT_PAGE_ORDER, getDefaultFormYear, getCurrentOpenYear, getOpenYearOptions, resolveToday, toGregorianYear, getFormItem, isFormApplicable, isSoleOrPartnership, ORG_TYPE_FIELD, ORG_TYPE_LABEL } from './formList';
 export { findFormInMessage, formTitleOf } from './confirmErrors';
-export { buildRequiredDocs, COVER_CODE } from './requiredDocs';
+export { AUTO_FILLED_FIELD_KEYS, buildRequiredDocs, COVER_CODE } from './requiredDocs';
 export type { RequiredDoc, RequiredDocStatus } from './requiredDocs';
 export {
   COMPANY_REGISTRATION_KEY,
@@ -25,6 +25,7 @@ export {
   isMaskedValue,
   lockedCoverValues,
   officerRows,
+  registrationApprovedDate,
   representativeRow,
   withoutSharedFields,
 } from './registrationForm';
