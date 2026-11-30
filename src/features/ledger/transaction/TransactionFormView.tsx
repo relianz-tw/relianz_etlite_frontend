@@ -35,6 +35,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import VoidConfirmDialog from '../components/VoidConfirmDialog';
 import type { Side } from '../types';
 import { appendReturnQuery, resolveLedgerBackHref } from '../urlState';
+import type { TransactionBackTarget } from '../urlState';
 import AllowanceCreateDialog from './components/AllowanceCreateDialog';
 import SettlementEditDialog from './components/SettlementEditDialog';
 import SettlementReverseConfirmModal from './components/SettlementReverseConfirmModal';
@@ -53,6 +54,13 @@ interface TransactionFormViewProps {
   side: Side;
   transactionId?: string;
   returnQuery?: string;
+  /**
+   * 新增銷項時預選的發票期間（`${民國年}-${期別}`）。
+   * 從任務中心某一期點進來補登時帶入，否則交由 TransactionMetaCard 選當期。
+   */
+  initialInvoicePeriod?: string;
+  /** 返回連結與存檔後要去的頁面；未指定時回帳簿列表 */
+  back?: TransactionBackTarget;
 }
 
 const SIDE_LABEL: Record<Side, string> = { sales: '銷項', purchase: '進項' };
@@ -174,9 +182,11 @@ function buildReceivableBody(form: TransactionFormState): Omit<CreateReceivableB
   };
 }
 
-export default function TransactionFormView({ mode, side, transactionId, returnQuery }: TransactionFormViewProps) {
+export default function TransactionFormView({ mode, side, transactionId, returnQuery, initialInvoicePeriod, back }: TransactionFormViewProps) {
   const router = useRouter();
-  const [form, setForm] = useState<TransactionFormState>(EMPTY_TRANSACTION_FORM);
+  const [form, setForm] = useState<TransactionFormState>(
+    initialInvoicePeriod ? { ...EMPTY_TRANSACTION_FORM, invoicePeriod: initialInvoicePeriod } : EMPTY_TRANSACTION_FORM
+  );
   // 編輯畫面載入完成後的表單快照，供「修改交易資訊」後按「取消」還原用
   const [savedForm, setSavedForm] = useState<TransactionFormState>(EMPTY_TRANSACTION_FORM);
   // 編輯畫面預設唯讀，需按「修改交易資訊」才開放欄位編輯
@@ -185,7 +195,8 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
   const [allowanceCreateOpen, setAllowanceCreateOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
-  const backHref = resolveLedgerBackHref(returnQuery);
+  const backHref = back?.href ?? resolveLedgerBackHref(returnQuery);
+  const backLabel = back?.label ?? '返回帳簿';
 
   // 新增畫面上傳憑證照片後自動呼叫 POST /ael/invoice/identification/one 帶入欄位；
   // 用遞增序號比對忽略過時的回應，比照 SubjectPicker.handleAiSubmit 的既有寫法
@@ -397,7 +408,9 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
       });
   };
 
-  const handleSideChange = (next: Side) => router.push(appendReturnQuery(`/ledger/new?side=${next}`, returnQuery));
+  // 切換銷項／進項時沿用 back，否則從任務中心進來的人切一次就失去返回路徑
+  const handleSideChange = (next: Side) =>
+    router.push(appendReturnQuery(`/ledger/new?side=${next}${back ? `&back=${encodeURIComponent(back.href)}` : ''}`, returnQuery));
 
   // 編輯畫面（更新/作廢/刪除）本次未串接後端，維持既有視覺模擬
   const backToLedger = () => router.push(backHref);
@@ -452,7 +465,7 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
           <div>
             <Link href={backHref} className="mb-1 inline-flex items-center gap-1 text-sm font-semibold text-brand-blue">
               <ChevronLeft size={16} />
-              返回帳簿
+              {backLabel}
             </Link>
             <p className="text-sm text-neutral-mid">{breadcrumb}</p>
           </div>

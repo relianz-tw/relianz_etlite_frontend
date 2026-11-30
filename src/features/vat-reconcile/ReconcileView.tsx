@@ -18,7 +18,7 @@ import { phaseRangeLabel } from './derive';
 import type { PeriodStatus, ReconcileTask } from './derive';
 import MediaFilesPanel from './MediaFilesPanel';
 import TaskFigures from './TaskFigures';
-import { markReconcileStale, useVatReconcile } from './VatReconcileContext';
+import { markReconcileStale, RECONCILE_PATH, useVatReconcile } from './VatReconcileContext';
 import type { PeriodState } from './VatReconcileContext';
 
 /** 待完成項目的「查看比對表」捲動目標 */
@@ -198,9 +198,14 @@ function ReconcileContent({ rocYear }: { rocYear: number }) {
       <NewTransactionDialog
         open={txSide !== null}
         onClose={handleTxClose}
-        // 帶 from 讓存檔或返回後回到帳簿時，日期區間自動設為目前選的這一期
+        periodLabel={formatInvoicePeriodLabel(rocYear, selectedPhase)}
+        // period 讓新增銷項的「發票期間」直接選中這一期（從任務中心進來多半是在補登該期的發票），
+        // 進項沒有發票期間欄位故不帶；back 讓存檔後走回這一期的任務中心，直接看到差額有沒有補平；
+        // from 保留帳簿的篩選區間，使用者之後從交易細節回帳簿時仍停在這一期
         manualHref={appendReturnQuery(
-          `/ledger/new?side=${txSide ?? 'sales'}`,
+          `/ledger/new?side=${txSide ?? 'sales'}` +
+            `${txSide === 'purchase' ? '' : `&period=${rocYear}-${selectedPhase}`}` +
+            `&back=${encodeURIComponent(`${RECONCILE_PATH}?phase=${selectedPhase}`)}`,
           buildLedgerPeriodQuery(rocYear, selectedPhase, txSide ?? 'sales'),
         )}
       />

@@ -128,6 +128,32 @@ export function resolveLedgerBackHref(returnQuery?: string): string {
   return returnQuery ? `/ledger?${returnQuery}` : '/ledger';
 }
 
+/** 交易表單左上角的返回連結，也是存檔成功後要前往的頁面 */
+export interface TransactionBackTarget {
+  href: string;
+  label: string;
+}
+
+/**
+ * back 參數可接受的來源頁與其返回文字。
+ * 刻意以路徑字串比對而非 import 各功能模組的常數，避免帳簿反過來依賴其他功能。
+ */
+const BACK_LABELS: Record<string, string> = {
+  '/business-tax/reconcile': '返回任務中心',
+};
+
+/**
+ * 交易表單的返回目的地：帶 back 參數（如從任務中心某一期進來補登）就回那一頁，
+ * 否則回帳簿列表並沿用原本的篩選條件。
+ * 只接受站內絕對路徑，避免 back 被塞成外部網址。
+ */
+export function resolveTransactionBack(back: string | undefined, returnQuery: string | undefined): TransactionBackTarget {
+  if (back && back.startsWith('/') && !back.startsWith('//')) {
+    return { href: back, label: BACK_LABELS[back.split('?')[0]] ?? '返回上一頁' };
+  }
+  return { href: resolveLedgerBackHref(returnQuery), label: '返回帳簿' };
+}
+
 /** Server Component 的 searchParams.from 可能是 string | string[]；統一正規化成單一字串 */
 export function parseReturnQueryParam(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;

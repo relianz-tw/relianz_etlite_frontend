@@ -202,7 +202,10 @@ export default function TransactionMetaCard({
         const options = sortInvoicePeriodOptions(list.map(toInvoicePeriodOption));
         setPeriods(options);
         const defaultPeriod = pickDefaultInvoicePeriod(options);
-        if (!form.invoicePeriod && defaultPeriod) onChange({ invoicePeriod: defaultPeriod.value });
+        // 網址帶進來的期別（從任務中心某一期點「新增交易」）若不在可選清單裡就不能用，
+        // 退回預設期別，免得下拉顯示空白
+        const presetUsable = form.invoicePeriod !== '' && options.some(o => o.value === form.invoicePeriod);
+        if (!presetUsable && defaultPeriod) onChange({ invoicePeriod: defaultPeriod.value });
       })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
