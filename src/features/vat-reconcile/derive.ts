@@ -21,8 +21,6 @@ export interface ReconcileTask {
   amount?: number;
   /** 不足時對應的稅金（元，正數），取後端稅額欄 delta 的絕對值；該欄無差額則不帶 */
   tax?: number;
-  /** review 任務用：有差額的欄位與後端 delta（帶正負號：負＝帳簿少於申報），逐欄列出不加總 */
-  diffs?: { fieldName: string; delta: number }[];
 }
 
 export interface PeriodReconcile {
@@ -44,6 +42,9 @@ const IN_AMOUNT_FIELDS: { fieldCode: string; taxFieldCode: string; label: string
   { fieldCode: 'IN_PURCHASE_AMT_SUM', taxFieldCode: 'IN_PURCHASE_TAX_SUM', label: '進貨及費用' },
   { fieldCode: 'IN_ASSET_AMT_SUM', taxFieldCode: 'IN_ASSET_TAX_SUM', label: '固定資產' },
 ];
+
+/** 會產生補登／檢查任務的合計欄；這些欄都沒問題時才會落到 review（見 deriveReconcile 結尾） */
+const TOTAL_FIELDS = [OUT_AMOUNT_FIELD, ...IN_AMOUNT_FIELDS.map(f => f.fieldCode)];
 
 /** 差額容許誤差：IN_NONDEDUCT_RATIO 為小數，避免浮點雜訊被誤判成有差異 */
 const DELTA_EPSILON = 1e-6;
@@ -142,14 +143,23 @@ export function deriveReconcile(result: VatCompareResult, bookCount: number): Pe
     }
   });
 
-  // 有欄位不符、但沒有任何可對應到補登動作的合計欄差額：逐欄列出差額讓使用者確認，不硬湊補登任務
+  // 有欄位不符、但沒有任何可對應到補登動作的合計欄差額。
+  // 這裡刻意不逐欄列出「三聯式發票銷售額 +NT$109,000」這種清單——使用者測試顯示完全看不懂，
+  // 也不知道該做什麼；改成一句結論加「查看比對表」，細節留給下方的比對表
   if (tasks.length === 0 && result.diffs.some(isMismatch)) {
+    const mismatchCount = result.diffs.filter(isMismatch).length;
+    // 合計欄沒有產生補登任務有兩種可能：真的相符，或申報書那欄根本沒填（delta 為 null），兩者說法不同
+    const totalsMatch = TOTAL_FIELDS.every(code => {
+      const d = diffOf(code);
+      return !d || !isMismatch(d);
+    });
     tasks.push({
       id: 'review',
       kind: 'review',
-      title: '部分欄位與申報書不一致',
-      description: '以下欄位的帳簿金額與申報書不同，請確認並補齊，完整欄位見下方比對表。',
-      diffs: result.diffs.filter(isMismatch).map(d => ({ fieldName: d.fieldName, delta: hasDelta(d) ? (d.delta as number) : d.invoiceValue })),
+      title: totalsMatch ? '總金額相符，但發票分類和申報書不同' : '申報書有欄位沒有填金額',
+      description: totalsMatch
+        ? `這期的銷售總額與進貨總額都和申報書一致，不用補登交易；差別在於有 ${mismatchCount} 個細項欄位被歸到不同的發票種類。請對照下方比對表確認分類。`
+        : `帳簿有金額、申報書上對應的欄位是空白，共 ${mismatchCount} 個欄位。請對照下方比對表確認，必要時重新上傳申報檔。`,
     });
   }
 

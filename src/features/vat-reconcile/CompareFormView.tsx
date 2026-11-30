@@ -39,7 +39,7 @@ const formatDelta = (field: ReportFieldDef, d: VatCompareDiff): string => {
   return `${d.delta > 0 ? '+' : '−'}${formatValue(field, Math.abs(d.delta))}`;
 };
 
-/** 一個欄位的「帳簿試算｜已申報｜差額」三個數字，直向排列，列與表格格子共用 */
+/** 一個欄位的「帳簿試算｜申報書上的數值｜差額」三個數字，直向排列，列與表格格子共用 */
 function CompareCells({ field, diff }: { field: ReportFieldDef; diff: VatCompareDiff }) {
   const changed = hasDelta(diff);
   const line = 'flex items-baseline justify-between gap-2';
@@ -50,7 +50,7 @@ function CompareCells({ field, diff }: { field: ReportFieldDef; diff: VatCompare
         <span className='text-neutral-dark'>{formatValue(field, diff.invoiceValue)}</span>
       </span>
       <span className={line}>
-        <span className='text-xs text-neutral-mid'>已申報</span>
+        <span className='text-xs text-neutral-mid'>申報書上的數值</span>
         <span className='text-neutral-dark'>{formatValue(field, diff.filedValue)}</span>
       </span>
       <span className={line}>
@@ -73,7 +73,7 @@ const noop = () => {};
 
 /**
  * 比對表：與開帳 401／403 表單共用同一套紙本對照版面（PaperForm），每個欄位改為
- * 「帳簿試算｜已申報｜差額」三個唯讀數字。區塊、表格、列配對都取自 metadata，數字一律用 compare 回傳值，前端不加總。
+ * 「帳簿試算｜申報書上的數值｜差額」三個唯讀數字。區塊、表格、列配對都取自 metadata，數字一律用 compare 回傳值，前端不加總。
  */
 export default function CompareFormView({ formKind, taxYear, diffs }: CompareFormViewProps) {
   const [page, setPage] = useState<ReportPageDef | null>(null);
