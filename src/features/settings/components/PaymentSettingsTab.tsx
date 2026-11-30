@@ -28,6 +28,7 @@ export default function PaymentSettingsTab() {
     deactivateAccount,
     activateAccount,
     setDefaultAccount,
+    clearPreviousDefault,
   } = useBankAccounts();
   const [adding, setAdding] = useState(false);
   const [pendingDeactivate, setPendingDeactivate] = useState<BankAccountRecord | null>(null);
@@ -58,8 +59,8 @@ export default function PaymentSettingsTab() {
                 onSave={saveEdit}
                 onDeactivate={() => setPendingDeactivate(account)}
                 onActivate={() => activateAccount(account)}
-                onSetDefaultPayment={() => setDefaultAccount(account, 'payment')}
-                onSetDefaultReceiving={() => setDefaultAccount(account, 'receiving')}
+                onSetDefaultPayment={next => setDefaultAccount(account, 'payment', next)}
+                onSetDefaultReceiving={next => setDefaultAccount(account, 'receiving', next)}
               />
             </div>
           ))}
@@ -71,6 +72,7 @@ export default function PaymentSettingsTab() {
                 loadAccounts();
               }}
               onCancel={() => setAdding(false)}
+              clearPreviousDefault={clearPreviousDefault}
             />
           )}
 

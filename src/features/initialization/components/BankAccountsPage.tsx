@@ -38,6 +38,7 @@ export function BankAccountsPage() {
     deactivateAccount,
     activateAccount,
     setDefaultAccount,
+    clearPreviousDefault,
   } = useBankAccounts();
   const [adding, setAdding] = useState(false);
   const [pendingDeactivate, setPendingDeactivate] = useState<BankAccountRecord | null>(null);
@@ -60,10 +61,15 @@ export function BankAccountsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [accounts, receivingAccountUuid]);
 
+  // 新增表單展開中：表單裡的金額還沒進後端，不會算進合計，所以提示要講「還沒儲存」而不是「金額不符」，
+  // 否則系統自己預填了資產負債表的金額、畫面又說不符，看起來像壞掉
+  const addingAccount = adding || accounts.length === 0;
+
   // 載入失敗時不卡死使用者（比照完成頁的處理），其餘情形缺一項就擋下一頁
   const blockedHint = (): string | undefined => {
     if (loading || loadError) return undefined;
-    if (activeAccounts.length === 0) return '請先新增至少一個銀行帳戶';
+    if (activeAccounts.length === 0) return addingAccount ? '請填寫下方銀行帳戶並按「儲存」' : '請先新增至少一個銀行帳戶';
+    if (mismatch && addingAccount) return '新增中的銀行帳戶還沒儲存，請按「儲存」後再前往下一頁';
     if (mismatch) return `帳戶餘額合計 ${fmtCurrency(total)} 與資產負債表銀行存款 ${fmtCurrency(bankDeposit)} 不符，請調整後再前往下一頁`;
     if (!receivingAccountUuid) return '請選擇「其他」銷售管道的收款帳戶';
     return undefined;
@@ -114,18 +120,19 @@ export function BankAccountsPage() {
                 onSave={saveEdit}
                 onDeactivate={() => setPendingDeactivate(account)}
                 onActivate={() => activateAccount(account)}
-                onSetDefaultPayment={() => setDefaultAccount(account, 'payment')}
-                onSetDefaultReceiving={() => setDefaultAccount(account, 'receiving')}
+                onSetDefaultPayment={next => setDefaultAccount(account, 'payment', next)}
+                onSetDefaultReceiving={next => setDefaultAccount(account, 'receiving', next)}
               />
             </div>
           ))}
 
-          {adding || accounts.length === 0 ? (
+          {addingAccount ? (
             <BankAccountCreateForm
               onCreated={() => {
                 setAdding(false);
                 loadAccounts();
               }}
+              clearPreviousDefault={clearPreviousDefault}
               // 第一個帳戶才預填資產負債表的銀行存款；已經有帳戶時再預填全額會讓合計爆掉
               defaultBalance={accounts.length === 0 ? bankDeposit : undefined}
               balanceHint={`${balanceYear ? `民國 ${balanceYear} 年度` : ''}開帳基準日的期初餘額，不是目前實際餘額`}
@@ -147,12 +154,15 @@ export function BankAccountsPage() {
               <span>
                 啟用中帳戶餘額合計 <strong className='font-bold'>{fmtCurrency(total)}</strong>
               </span>
-              {bankDeposit !== 0 && (
-                <span className={mismatch ? 'flex items-center gap-1.5 font-bold text-semantic-error' : 'font-bold text-semantic-success'}>
-                  {mismatch && <TriangleAlert size={16} />}
-                  {mismatch ? `與資產負債表銀行存款 ${fmtCurrency(bankDeposit)} 不符` : '與資產負債表銀行存款相符'}
-                </span>
-              )}
+              {bankDeposit !== 0 &&
+                (mismatch && addingAccount ? (
+                  <span className='text-neutral-mid'>新增中的帳戶還沒儲存，儲存後才會計入合計</span>
+                ) : (
+                  <span className={mismatch ? 'flex items-center gap-1.5 font-bold text-semantic-error' : 'font-bold text-semantic-success'}>
+                    {mismatch && <TriangleAlert size={16} />}
+                    {mismatch ? `與資產負債表銀行存款 ${fmtCurrency(bankDeposit)} 不符` : '與資產負債表銀行存款相符'}
+                  </span>
+                ))}
             </div>
           </SectionCard>
 

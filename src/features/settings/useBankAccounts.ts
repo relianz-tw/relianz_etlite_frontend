@@ -132,17 +132,21 @@ export function useBankAccounts() {
     }
   };
 
-  /** 設定預設付款／收款戶頭：同類型只能有一個，前端先解除舊預設再設定新的 */
-  const setDefaultAccount = async (target: BankAccountRecord, kind: 'payment' | 'receiving') => {
+  /** 解除目前的預設付款／收款戶頭；excludeId 是即將設為預設的帳戶，不必解除 */
+  const clearDefaultOf = async (kind: 'payment' | 'receiving', excludeId?: string) => {
+    const field = kind === 'payment' ? 'isDefaultPaymentAccount' : 'isDefaultReceivingAccount';
+    const prevDefault = accounts.find(a => a[field] && a.id !== excludeId);
+    if (prevDefault) await updateBankAccount(toUpdateBody({ ...prevDefault, [field]: false }));
+  };
+
+  /** 勾選／取消勾選預設付款／收款戶頭：同類型只能有一個，勾選時前端先解除舊預設再設定新的 */
+  const setDefaultAccount = async (target: BankAccountRecord, kind: 'payment' | 'receiving', next: boolean) => {
     const field = kind === 'payment' ? 'isDefaultPaymentAccount' : 'isDefaultReceivingAccount';
     setSaving(true);
     setActionError('');
     try {
-      const prevDefault = accounts.find(a => a[field] && a.id !== target.id);
-      if (prevDefault) {
-        await updateBankAccount(toUpdateBody({ ...prevDefault, [field]: false }));
-      }
-      await updateBankAccount(toUpdateBody({ ...target, [field]: true }));
+      if (next) await clearDefaultOf(kind, target.id);
+      await updateBankAccount(toUpdateBody({ ...target, [field]: next }));
       loadAccounts();
     } catch (err) {
       setActionError(getFriendlyErrorMessage(err));
@@ -150,6 +154,9 @@ export function useBankAccounts() {
       setSaving(false);
     }
   };
+
+  /** 給新增表單用：新帳戶勾了預設付款／收款時，建立前先解除舊的那一戶 */
+  const clearPreviousDefault = (kind: 'payment' | 'receiving') => clearDefaultOf(kind);
 
   return {
     accounts,
@@ -167,5 +174,6 @@ export function useBankAccounts() {
     deactivateAccount,
     activateAccount,
     setDefaultAccount,
+    clearPreviousDefault,
   };
 }
