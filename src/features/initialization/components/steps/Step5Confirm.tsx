@@ -1,8 +1,10 @@
 'use client';
 
 import { useInitialization } from '../../state/InitializationContext';
-import { STEP } from '../../state/initializationReducer';
+import { isMaskedValue, lockedCoverValues, STEP } from '../../state/initializationReducer';
 import { useFormMetadata } from '../../hooks/useFormMetadata';
+import { useAddressPostal } from '../../hooks/useAddressPostal';
+import { isSameAddress } from '../../utils/addressCompare';
 import { ORG_TYPE_LABEL, findFormInMessage, formTitleOf, getCurrentOpenYear, getDefaultFormYear, getFormItem, getPageLabel, isPageFilled, resolveReportPage, resolveToday } from '../../reports';
 import { orgTypeMatchesName } from '../../reports/registrationDocs';
 import { toOpeningBalancePayload } from '../../reports/balanceSheetMapping';
@@ -54,6 +56,25 @@ export function Step5Confirm() {
   const orgTypeLabel = state.orgType ? ORG_TYPE_LABEL[state.orgType] : '';
   // 組織型態是依公司名稱判定的，兩邊對不上多半是名稱打錯；只提醒不阻擋
   const orgTypeMismatch = !orgTypeMatchesName(state.orgType, state.company.name);
+
+  // 付款資料的公司地址 vs 登記事項表的登記地址。同一個地址在兩份文件上的寫法常常不同
+  // （臺／台、十樓／10樓、六段／6段），所以先查兩邊的郵遞區號再比，規則見 utils/addressCompare
+  const paymentAddress = state.payment.address;
+  const registeredAddress = String(lockedCoverValues(state.reports)?.HDR_ADDRESS ?? '');
+  // 任一邊沒值或被遮蔽（含 *）時對不上是正常的，不比
+  const canCompareAddress =
+    paymentAddress.trim() !== '' && registeredAddress.trim() !== '' && !isMaskedValue(paymentAddress) && !isMaskedValue(registeredAddress);
+  const paymentPostal = useAddressPostal(paymentAddress, canCompareAddress);
+  const registeredPostal = useAddressPostal(registeredAddress, canCompareAddress);
+  // 查詢中先不顯示，避免提醒閃一下又消失；查不到郵遞區號時 isSameAddress 會退回純字串比對
+  const addressMismatch =
+    canCompareAddress &&
+    !paymentPostal.loading &&
+    !registeredPostal.loading &&
+    !isSameAddress(
+      { address: paymentAddress, postal: paymentPostal.result?.postal ?? '', correct: paymentPostal.result?.correct ?? false },
+      { address: registeredAddress, postal: registeredPostal.result?.postal ?? '', correct: registeredPostal.result?.correct ?? false }
+    );
 
   const handleConfirm = async () => {
     // 逐頁核對的資料先寫入後端；失敗就擋在這一步，避免使用者以為已存但實際沒存
@@ -168,6 +189,19 @@ export function Step5Confirm() {
               <span className='text-[13px] leading-relaxed'>
                 這裡顯示的是「{orgTypeLabel}」，但公司名稱是「{state.company.name}」。
                 組織型態是依公司名稱判定的，請確認是不是名稱打錯了；要更正請回到「付款資料」修改公司名稱。
+              </span>
+            </div>
+          </div>
+        )}
+
+        {addressMismatch && (
+          <div className='flex items-start gap-2 rounded-md border border-brand-tan/40 bg-brand-tan/10 p-3 text-semantic-warm-dark'>
+            <TriangleAlert size={16} className='mt-0.5 shrink-0' />
+            <div className='flex flex-col gap-1.5'>
+              <span className='text-sm font-bold'>地址和登記事項表對不上</span>
+              <span className='text-[13px] leading-relaxed'>
+                付款資料填的是「{paymentAddress}」，登記事項表上是「{registeredAddress}」。
+                請確認是不是打錯了；要更正請回到「付款資料」修改地址。
               </span>
             </div>
           </div>

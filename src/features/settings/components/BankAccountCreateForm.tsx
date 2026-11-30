@@ -2,6 +2,7 @@
 
 import { createBankAccount } from '@/api/bankAccounts';
 import Button from '@/components/ui/Button';
+import Checkbox from '@/components/ui/Checkbox';
 import Label from '@/components/ui/Label';
 import MoneyInput from '@/components/ui/MoneyInput';
 import Textarea from '@/components/ui/Textarea';
@@ -10,7 +11,7 @@ import { getFriendlyErrorMessage } from '@/lib/errors';
 import { useState } from 'react';
 import type { BankAccountRecord } from '../data';
 
-const EMPTY_NEW_ACCOUNT: Omit<BankAccountRecord, 'id' | 'lastBalanceUpdateDate' | 'isActive' | 'isDefaultReceivingAccount' | 'isDefaultPaymentAccount'> = {
+const EMPTY_NEW_ACCOUNT: Omit<BankAccountRecord, 'id' | 'lastBalanceUpdateDate' | 'isActive'> = {
   nickname: '',
   bankCode: '',
   bankName: '',
@@ -18,6 +19,8 @@ const EMPTY_NEW_ACCOUNT: Omit<BankAccountRecord, 'id' | 'lastBalanceUpdateDate' 
   accountNumber: '',
   balance: 0,
   remark: '',
+  isDefaultPaymentAccount: false,
+  isDefaultReceivingAccount: false,
 };
 
 interface BankAccountCreateFormProps {
@@ -29,10 +32,15 @@ interface BankAccountCreateFormProps {
   defaultBalance?: number;
   /** 覆寫存款餘額欄位下方的說明小字 */
   balanceHint?: string;
+  /**
+   * 勾了預設付款／收款時，建立前先解除舊的那一戶（同類型只能有一個）。
+   * 由 useBankAccounts 提供；畫面上不可能有舊預設時（如開帳完成頁尚無啟用帳戶）可不傳。
+   */
+  clearPreviousDefault?: (kind: 'payment' | 'receiving') => Promise<void>;
 }
 
 /** 新增銀行帳戶表單（設定頁「收款設定」與開帳精靈銀行帳戶頁共用） */
-export default function BankAccountCreateForm({ onCreated, onCancel, defaultBalance, balanceHint }: BankAccountCreateFormProps) {
+export default function BankAccountCreateForm({ onCreated, onCancel, defaultBalance, balanceHint, clearPreviousDefault }: BankAccountCreateFormProps) {
   const emptyAccount = { ...EMPTY_NEW_ACCOUNT, balance: defaultBalance ?? 0 };
   const [newAccount, setNewAccount] = useState(emptyAccount);
   const [saving, setSaving] = useState(false);
@@ -46,6 +54,9 @@ export default function BankAccountCreateForm({ onCreated, onCancel, defaultBala
     setSaving(true);
     setError('');
     try {
+      // 預設付款／收款戶頭同類型只能有一個，建立前先解除舊的那一戶
+      if (newAccount.isDefaultPaymentAccount) await clearPreviousDefault?.('payment');
+      if (newAccount.isDefaultReceivingAccount) await clearPreviousDefault?.('receiving');
       await createBankAccount({
         accountName: newAccount.nickname,
         bankCode: newAccount.bankCode,
@@ -53,8 +64,8 @@ export default function BankAccountCreateForm({ onCreated, onCancel, defaultBala
         bankName: newAccount.bankName,
         branchName: newAccount.bankBranch,
         currentBalance: newAccount.balance,
-        isDefaultReceivingAccount: false,
-        isDefaultPaymentAccount: false,
+        isDefaultReceivingAccount: newAccount.isDefaultReceivingAccount,
+        isDefaultPaymentAccount: newAccount.isDefaultPaymentAccount,
         isActive: true,
         remark: newAccount.remark,
       });
@@ -117,6 +128,27 @@ export default function BankAccountCreateForm({ onCreated, onCancel, defaultBala
         <div>
           <label className="mb-1.5 block text-sm font-semibold text-neutral-dark">備註</label>
           <Textarea placeholder="備註（選填）" value={newAccount.remark} onChange={e => setNewAccount(a => ({ ...a, remark: e.target.value }))} />
+        </div>
+        {/* 預設戶頭勾選框：位置與已儲存的帳戶卡片一致，儲存後不會換位置 */}
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          <label className="flex items-center gap-2 text-sm text-neutral-dark">
+            <Checkbox
+              checked={newAccount.isDefaultPaymentAccount}
+              disabled={saving}
+              onChange={() => setNewAccount(a => ({ ...a, isDefaultPaymentAccount: !a.isDefaultPaymentAccount }))}
+              aria-label="設為預設付款戶頭"
+            />
+            設為預設付款戶頭
+          </label>
+          <label className="flex items-center gap-2 text-sm text-neutral-dark">
+            <Checkbox
+              checked={newAccount.isDefaultReceivingAccount}
+              disabled={saving}
+              onChange={() => setNewAccount(a => ({ ...a, isDefaultReceivingAccount: !a.isDefaultReceivingAccount }))}
+              aria-label="設為預設收款戶頭"
+            />
+            設為預設收款戶頭
+          </label>
         </div>
       </div>
       {error && <p className="mt-4 text-sm text-semantic-error">{error}</p>}

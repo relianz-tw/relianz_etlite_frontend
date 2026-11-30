@@ -1,11 +1,13 @@
 'use client';
 
 import { useInitialization } from '../../state/InitializationContext';
+import { useAddressPostal } from '../../hooks/useAddressPostal';
 import { readOnboardingCompany } from '../../utils/onboardingCompany';
+import { FieldWarning } from '../paper/FieldWarning';
 import { StepPageHeader } from '@/components/initialization/StepPageHeader';
 import SectionCard from '@/components/ui/SectionCard';
 import TextInput from '@/components/ui/TextInput';
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { InitializationState } from '../../state/initializationReducer';
 
@@ -54,6 +56,20 @@ export function Step3CompanyInfo() {
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => dispatch({ type: 'SET_COMPANY', payload: { [key]: e.target.value } }),
   });
 
+  // 登記地址離開欄位後才查郵遞區號（沿用 FieldInput 的 blur-then-warn 慣例，邊打邊提醒太吵）
+  const [addressTouched, setAddressTouched] = useState(false);
+  const { result: postal, loading: postalLoading } = useAddressPostal(company.address, addressTouched);
+
+  // 查到郵遞區號就帶進郵寄區號欄位：只補空白不覆蓋，且同一個地址只帶一次——
+  // 否則使用者按退格鍵清空郵寄區號想自己重打時，會被一直填回去
+  const zipFilledForRef = useRef('');
+  useEffect(() => {
+    if (!postal?.correct || postal.postal === '') return;
+    if (zipFilledForRef.current === company.address) return;
+    zipFilledForRef.current = company.address;
+    if (company.zipCode.trim() === '') dispatch({ type: 'SET_COMPANY', payload: { zipCode: postal.postal } });
+  }, [postal, company.address, company.zipCode, dispatch]);
+
   const emailInvalid = company.contactEmail !== '' && !EMAIL_PATTERN.test(company.contactEmail.trim());
   const missingRequired = REQUIRED_KEYS.some(key => String(company[key]).trim() === '');
 
@@ -91,11 +107,17 @@ export function Step3CompanyInfo() {
           </Field>
         </div>
         <div className='grid grid-cols-1 gap-x-8 gap-y-5 nav:grid-cols-[120px_1fr]'>
-          <Field label='郵寄區號' required>
+          <Field label='郵寄區號' required hint='填完地址會自動帶入'>
             <TextInput {...bind('zipCode')} inputMode='numeric' maxLength={6} />
           </Field>
           <Field label='登記地址' required>
-            <TextInput {...bind('address')} />
+            <TextInput {...bind('address')} onBlur={() => setAddressTouched(true)} aria-invalid={postal && !postal.correct ? true : undefined} />
+            {postalLoading && <p className='mt-1 text-xs text-neutral-mid'>查詢郵遞區號中…</p>}
+            {postal && !postal.correct && (
+              <div className='mt-1'>
+                <FieldWarning message='查不到這個地址的郵遞區號，請確認地址是否完整（含縣市、區）' />
+              </div>
+            )}
           </Field>
         </div>
       </SectionCard>

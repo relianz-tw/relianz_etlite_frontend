@@ -2,11 +2,12 @@
 
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
+import Checkbox from '@/components/ui/Checkbox';
 import MoneyInput from '@/components/ui/MoneyInput';
 import Textarea from '@/components/ui/Textarea';
 import TextInput from '@/components/ui/TextInput';
 import { formatYyyymmddRoc } from '@/lib/utils';
-import { Check, HandCoins, Pencil, Power, PowerOff, Wallet, X } from 'lucide-react';
+import { Check, Pencil, Power, PowerOff, X } from 'lucide-react';
 import type { BankAccountRecord } from '../data';
 
 interface BankAccountCardProps {
@@ -20,8 +21,9 @@ interface BankAccountCardProps {
   onSave: () => void;
   onDeactivate: () => void;
   onActivate: () => void;
-  onSetDefaultPayment: () => void;
-  onSetDefaultReceiving: () => void;
+  /** 勾選／取消勾選預設付款戶頭，立即寫入後端 */
+  onSetDefaultPayment: (next: boolean) => void;
+  onSetDefaultReceiving: (next: boolean) => void;
 }
 
 export default function BankAccountCard({
@@ -132,6 +134,27 @@ export default function BankAccountCard({
             onChange={e => onChange({ remark: e.target.value })}
           />
         </div>
+        {/* 預設戶頭勾選框：位置與新增表單一致，儲存後不會換位置。編輯中與已停用的帳戶不給改 */}
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          <label className="flex items-center gap-2 text-sm text-neutral-dark">
+            <Checkbox
+              checked={account.isDefaultPaymentAccount}
+              disabled={editing || saving || !account.isActive}
+              onChange={() => onSetDefaultPayment(!account.isDefaultPaymentAccount)}
+              aria-label="設為預設付款戶頭"
+            />
+            設為預設付款戶頭
+          </label>
+          <label className="flex items-center gap-2 text-sm text-neutral-dark">
+            <Checkbox
+              checked={account.isDefaultReceivingAccount}
+              disabled={editing || saving || !account.isActive}
+              onChange={() => onSetDefaultReceiving(!account.isDefaultReceivingAccount)}
+              aria-label="設為預設收款戶頭"
+            />
+            設為預設收款戶頭
+          </label>
+        </div>
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-neutral-blue-gray/20 pt-4">
@@ -146,16 +169,6 @@ export default function BankAccountCard({
           </>
         ) : (
           <>
-            {account.isActive && !account.isDefaultPaymentAccount && (
-              <Button size="sm" variant="outline" icon={Wallet} onClick={onSetDefaultPayment} disabled={saving}>
-                設為預設付款
-              </Button>
-            )}
-            {account.isActive && !account.isDefaultReceivingAccount && (
-              <Button size="sm" variant="outline" icon={HandCoins} onClick={onSetDefaultReceiving} disabled={saving}>
-                設為預設收款
-              </Button>
-            )}
             <Button size="sm" variant="ghost" icon={Pencil} onClick={onStartEdit}>
               編輯
             </Button>

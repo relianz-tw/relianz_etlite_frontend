@@ -8,9 +8,8 @@ import type { BadgeTone } from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import { appendReturnQuery, buildLedgerPeriodQuery } from '@/features/ledger/urlState';
 import InvoiceBookDialog from '@/features/settings/components/InvoiceBookDialog';
-import { formatTWD } from '@/lib/utils';
 import { formatInvoicePeriodLabel, parseInvoicePeriodValue, toInvoicePeriodOption } from '@/lib/invoicePeriod';
-import { BookPlus, CircleCheck, FileUp, Info, Plus, RefreshCw, Upload } from 'lucide-react';
+import { BookPlus, CircleCheck, FileUp, Info, Plus, RefreshCw, Table, Upload } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import CompareFormView from './CompareFormView';
@@ -21,6 +20,9 @@ import MediaFilesPanel from './MediaFilesPanel';
 import TaskFigures from './TaskFigures';
 import { markReconcileStale, useVatReconcile } from './VatReconcileContext';
 import type { PeriodState } from './VatReconcileContext';
+
+/** 待完成項目的「查看比對表」捲動目標 */
+const COMPARE_TABLE_ID = 'vat-compare-table';
 
 const STATUS_BADGE: Record<PeriodStatus, { tone: BadgeTone; variant: 'solid' | 'muted'; text: string }> = {
   matched: { tone: 'success', variant: 'muted', text: '相符' },
@@ -266,6 +268,7 @@ function PeriodDetail({ rocYear, period, onReload, onCreateBook, onImportInvoice
                 onCreateBook={onCreateBook}
                 onImportInvoice={onImportInvoice}
                 onAddTransaction={onAddTransaction}
+                onViewCompare={() => document.getElementById(COMPARE_TABLE_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
               />
             ))}
           </ol>
@@ -298,10 +301,10 @@ function PeriodDetail({ rocYear, period, onReload, onCreateBook, onImportInvoice
 
       </div>
 
-      <div className="flex flex-col gap-3">
+      <div id={COMPARE_TABLE_ID} className="flex flex-col gap-3 scroll-mt-20">
         <h3 className="text-base font-semibold text-neutral-dark">比對表</h3>
         <CompareFormView formKind={data.formKind} taxYear={rocYear} diffs={data.diffs} />
-        <p className="text-xs text-neutral-mid">差額＝帳簿試算 − 已申報。負數代表帳簿少於申報值，需補登。</p>
+        <p className="text-xs text-neutral-mid">差額＝帳簿試算 − 申報書上的數值。負數代表帳簿少於申報值，需補登。</p>
       </div>
     </>
   );
@@ -313,9 +316,10 @@ interface TaskItemProps {
   onCreateBook: () => void;
   onImportInvoice: () => void;
   onAddTransaction: (side: 'out' | 'in') => void;
+  onViewCompare: () => void;
 }
 
-function TaskItem({ index, task, onCreateBook, onImportInvoice, onAddTransaction }: TaskItemProps) {
+function TaskItem({ index, task, onCreateBook, onImportInvoice, onAddTransaction, onViewCompare }: TaskItemProps) {
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg bg-surface-off-white px-4 py-4 nav:px-5">
       <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-primary text-[13px] font-semibold text-white">
@@ -324,18 +328,6 @@ function TaskItem({ index, task, onCreateBook, onImportInvoice, onAddTransaction
       <div className="flex min-w-0 flex-1 basis-60 flex-col">
         <span className="text-[15px] font-semibold text-neutral-dark">{task.title}</span>
         <span className="text-[13px] leading-relaxed text-neutral-mid">{task.description}</span>
-        {task.diffs && (
-          <ul className="mt-2 flex flex-col gap-1">
-            {task.diffs.map(d => (
-              <li key={d.fieldName} className="flex flex-wrap justify-between gap-x-4 text-[13px] text-neutral-dark">
-                <span>{d.fieldName}</span>
-                <span className="font-semibold tabular-nums">
-                  {d.delta > 0 ? '+' : '−'}NT${formatTWD(Math.abs(d.delta))}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
       </div>
       <TaskFigures amount={task.amount} tax={task.tax} />
       {task.kind === 'invoiceBook' && (
@@ -351,6 +343,11 @@ function TaskItem({ index, task, onCreateBook, onImportInvoice, onAddTransaction
       {task.kind === 'shortfall' && task.side && (
         <Button variant="outline" icon={Plus} onClick={() => onAddTransaction(task.side as 'out' | 'in')} className="w-full nav:w-auto">
           新增交易
+        </Button>
+      )}
+      {task.kind === 'review' && (
+        <Button variant="outline" icon={Table} onClick={onViewCompare} className="w-full nav:w-auto">
+          查看比對表
         </Button>
       )}
     </li>
