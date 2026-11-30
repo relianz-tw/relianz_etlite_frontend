@@ -10,7 +10,8 @@ import { ApiError } from '@/lib/errors';
 
 // 後端已開放 CORS，統一直接打 NEXT_PUBLIC_API_BASE_URL（各環境 .env 檔設定，見 next.config.js 註解），
 // 不再依賴 Next.js rewrite 代理；未設定時退回相對路徑，交由 rewrite（若有設定）轉發
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
+// 匯出給少數不走固定信封的端點自行組網址使用（如 @/api/postal）
+export const API_BASE_URL = process.env.NEXT_PUBLIC_API_BASE_URL ?? '';
 
 interface ApiEnvelope<T> {
   success: boolean;
