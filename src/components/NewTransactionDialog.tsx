@@ -12,6 +12,8 @@ interface NewTransactionDialogProps {
   onClose: () => void;
   /** 手開發票的目的地，帳簿頁會帶入 side 與返回參數 */
   manualHref?: string;
+  /** 轉進「匯入電子發票」時要匯入的期間文字；未傳則由 ImportInvoiceDialog 自行退回預設 */
+  periodLabel?: string;
 }
 
 type Step = 'choose' | 'import';
@@ -23,7 +25,7 @@ interface ChoiceOption {
   onSelect: () => void;
 }
 
-export default function NewTransactionDialog({ open, onClose, manualHref = '/ledger/new' }: NewTransactionDialogProps) {
+export default function NewTransactionDialog({ open, onClose, manualHref = '/ledger/new', periodLabel }: NewTransactionDialogProps) {
   const router = useRouter();
   const [step, setStep] = useState<Step>('choose');
 
@@ -59,7 +61,7 @@ export default function NewTransactionDialog({ open, onClose, manualHref = '/led
   ];
 
   if (step === 'import') {
-    return <ImportInvoiceDialog open={open} onClose={onClose} />;
+    return <ImportInvoiceDialog open={open} onClose={onClose} periodLabel={periodLabel} />;
   }
 
   return (
