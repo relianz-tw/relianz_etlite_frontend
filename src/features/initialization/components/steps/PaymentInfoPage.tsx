@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { lookupCompany } from '@/api/onboarding/companyLookup';
 import { StepPageHeader } from '@/components/initialization/StepPageHeader';
 import Button from '@/components/ui/Button';
@@ -65,13 +65,20 @@ export function PaymentInfoPage() {
   const { payment } = state;
   const [looking, setLooking] = useState(false);
   const [lookupError, setLookupError] = useState('');
+  // 已經查過（或不該自動查）的統編，避免自動查詢重複觸發、或蓋掉使用者手動改過的欄位。
+  // 初值用掛載當下的統編：回上一頁、付款帶入的值不重查，只有使用者在這一頁輸入到 8 碼才查
+  const autoLookedUpRef = useRef(payment.taxId);
 
   // 首次進入時帶入 onboarding 已填的公司資料（只補空白欄位，不覆蓋已輸入的值）
   useEffect(() => {
     const prefill = readOnboardingCompany();
     if (!prefill) return;
     const patch: Partial<InitializationState['payment']> = {};
-    if (prefill.taxId && !payment.taxId) patch.taxId = prefill.taxId;
+    if (prefill.taxId && !payment.taxId) {
+      patch.taxId = prefill.taxId;
+      // onboarding 已經帶了公司名稱等欄位，不用再自動查一次
+      autoLookedUpRef.current = prefill.taxId;
+    }
     if (prefill.name && !payment.companyName) patch.companyName = prefill.name;
     if (prefill.representative && !payment.representative) patch.representative = prefill.representative;
     if (prefill.address && !payment.address) patch.address = prefill.address;
@@ -85,11 +92,11 @@ export function PaymentInfoPage() {
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => dispatch({ type: 'SET_PAYMENT_INFO', payload: { [key]: e.target.value } }),
   });
 
-  const handleLookup = async () => {
+  const handleLookup = async (taxId: string) => {
     setLooking(true);
     setLookupError('');
     try {
-      const data = await lookupCompany(payment.taxId);
+      const data = await lookupCompany(taxId);
       // 後端查得到但某幾格缺席是常態（商號常常沒有負責人、地址），缺的留空讓使用者自己填，不清掉已輸入的值
       dispatch({
         type: 'SET_PAYMENT_INFO',
@@ -107,6 +114,16 @@ export function PaymentInfoPage() {
       setLooking(false);
     }
   };
+
+  // 輸入到 8 碼就自動查詢帶入（同一組統編只自動查一次，要重查按旁邊的「查詢」）
+  useEffect(() => {
+    const taxId = payment.taxId;
+    if (taxId.length !== 8 || taxId === autoLookedUpRef.current) return;
+    autoLookedUpRef.current = taxId;
+    void handleLookup(taxId);
+    // handleLookup 只讀參數與 dispatch，不需要進 deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [payment.taxId]);
 
   const emailInvalid = payment.email !== '' && !EMAIL_PATTERN.test(payment.email.trim());
   const phoneInvalid = payment.phone !== '' && !MOBILE_PATTERN.test(payment.phone.trim());
@@ -154,10 +171,10 @@ export function PaymentInfoPage() {
       </div>
 
       <SectionCard title='公司資料'>
-        <Field label='統一編號' required hint='輸入 8 碼後可按「查詢」自動帶入公司名稱、代表人與地址'>
+        <Field label='統一編號' required hint='輸入 8 碼後會自動帶入公司名稱、代表人與地址，需要重查可按「查詢」'>
           <div className='flex items-start gap-2'>
             <TextInput {...bind('taxId')} inputMode='numeric' maxLength={8} widthClassName='w-full' />
-            <Button variant='outline' size='sm' icon={looking ? undefined : Search} disabled={payment.taxId.length !== 8 || looking} onClick={handleLookup} className='min-h-11 shrink-0 nav:min-h-0'>
+            <Button variant='outline' size='sm' icon={looking ? undefined : Search} disabled={payment.taxId.length !== 8 || looking} onClick={() => handleLookup(payment.taxId)} className='min-h-11 shrink-0 nav:min-h-0'>
               {looking ? (
                 <span className='flex items-center gap-1.5'>
                   <Loader2 size={14} className='animate-spin' />
