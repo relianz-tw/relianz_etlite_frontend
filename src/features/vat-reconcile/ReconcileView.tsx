@@ -9,7 +9,7 @@ import Button from '@/components/ui/Button';
 import { appendReturnQuery, buildLedgerPeriodQuery } from '@/features/ledger/urlState';
 import InvoiceBookDialog from '@/features/settings/components/InvoiceBookDialog';
 import { formatInvoicePeriodLabel, parseInvoicePeriodValue, toInvoicePeriodOption } from '@/lib/invoicePeriod';
-import { BookPlus, CircleCheck, FileUp, Info, Plus, RefreshCw, Table, Upload } from 'lucide-react';
+import { BookPlus, CircleAlert, CircleCheck, FileUp, Info, Plus, RefreshCw, Table, Upload } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import CompareFormView from './CompareFormView';
@@ -59,7 +59,7 @@ export default function ReconcileView() {
   // 沒有已申報的前期（例如年初才開始使用）：沒有需要補齊的資料
   if (periods.length === 0) {
     return (
-      <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-6 px-4 py-8 nav:px-8 nav:py-10">
+      <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 py-8 nav:px-8 nav:py-10">
         <ReconcileHeader />
         <div className="flex items-center gap-4 rounded-lg bg-semantic-success-muted/35 p-5">
           <CircleCheck size={32} className="shrink-0 text-semantic-success" />
@@ -134,7 +134,7 @@ function ReconcileContent({ rocYear }: { rocYear: number }) {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-[1040px] flex-col gap-6 px-4 py-8 nav:px-8 nav:py-10">
+    <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6 px-4 py-8 nav:px-8 nav:py-10">
       <ReconcileHeader />
 
       <section aria-label="各期對帳狀態" className="grid grid-cols-3 gap-2 nav:grid-cols-6 nav:gap-3">
@@ -265,10 +265,9 @@ function PeriodDetail({ rocYear, period, onReload, onCreateBook, onImportInvoice
         <div className="flex flex-col gap-3">
           <h3 className="text-base font-semibold text-neutral-dark">待完成項目</h3>
           <ol className="flex flex-col gap-3">
-            {data.tasks.map((task, i) => (
+            {data.tasks.map(task => (
               <TaskItem
                 key={task.id}
-                index={i + 1}
                 task={task}
                 onCreateBook={onCreateBook}
                 onImportInvoice={onImportInvoice}
@@ -309,14 +308,13 @@ function PeriodDetail({ rocYear, period, onReload, onCreateBook, onImportInvoice
       <div id={COMPARE_TABLE_ID} className="flex flex-col gap-3 scroll-mt-20">
         <h3 className="text-base font-semibold text-neutral-dark">比對表</h3>
         <CompareFormView formKind={data.formKind} taxYear={rocYear} diffs={data.diffs} />
-        <p className="text-xs text-neutral-mid">差額＝帳簿試算 − 申報書上的數值。負數代表帳簿少於申報值，需補登。</p>
+        <p className="text-xs text-neutral-mid">需補登＝帳簿少於申報書；需減少＝帳簿多於申報書。金額為兩者差額。</p>
       </div>
     </>
   );
 }
 
 interface TaskItemProps {
-  index: number;
   task: ReconcileTask;
   onCreateBook: () => void;
   onImportInvoice: () => void;
@@ -324,12 +322,27 @@ interface TaskItemProps {
   onViewCompare: () => void;
 }
 
-function TaskItem({ index, task, onCreateBook, onImportInvoice, onAddTransaction, onViewCompare }: TaskItemProps) {
+function TaskItem({ task, onCreateBook, onImportInvoice, onAddTransaction, onViewCompare }: TaskItemProps) {
+  // 已完成的項目保留在清單上（打勾），讓使用者對照還剩哪些沒處理；不顯示金額與動作
+  if (task.done) {
+    return (
+      <li className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-surface-off-white/60 px-4 py-3 nav:px-5">
+        <CircleCheck size={28} className="shrink-0 text-semantic-success" />
+        <span className="text-[15px] font-semibold text-neutral-mid">{task.title}</span>
+      </li>
+    );
+  }
+
+  const viewCompareButton = (
+    <Button variant="outline" icon={Table} onClick={onViewCompare} className="w-full nav:w-auto">
+      查看比對表
+    </Button>
+  );
+
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg bg-surface-off-white px-4 py-4 nav:px-5">
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-primary text-[13px] font-semibold text-white">
-        {index}
-      </span>
+      {/* 未完成＝待處理圈，與已完成的打勾圈同尺寸對齊，整份清單讀起來就是一張核對表 */}
+      <CircleAlert size={28} className="shrink-0 text-brand-primary" />
       <div className="flex min-w-0 flex-1 basis-60 flex-col">
         <span className="text-[15px] font-semibold text-neutral-dark">{task.title}</span>
         <span className="text-[13px] leading-relaxed text-neutral-mid">{task.description}</span>
@@ -345,16 +358,18 @@ function TaskItem({ index, task, onCreateBook, onImportInvoice, onAddTransaction
           </Button>
         </div>
       )}
-      {task.kind === 'shortfall' && task.side && (
-        <Button variant="outline" icon={Plus} onClick={() => onAddTransaction(task.side as 'out' | 'in')} className="w-full nav:w-auto">
-          新增交易
-        </Button>
+      {task.kind === 'mismatch' && (
+        <div className="flex w-full flex-col gap-2 nav:w-auto nav:flex-row">
+          {/* 帳簿少於申報書才需要補交易；多於申報書多半是重複登錄或期別錯置，直接看比對表 */}
+          {task.direction === 'short' && task.side && (
+            <Button variant="outline" icon={Plus} onClick={() => onAddTransaction(task.side as 'out' | 'in')} className="w-full nav:w-auto">
+              新增交易
+            </Button>
+          )}
+          {viewCompareButton}
+        </div>
       )}
-      {task.kind === 'review' && (
-        <Button variant="outline" icon={Table} onClick={onViewCompare} className="w-full nav:w-auto">
-          查看比對表
-        </Button>
-      )}
+      {task.kind === 'review' && viewCompareButton}
     </li>
   );
 }

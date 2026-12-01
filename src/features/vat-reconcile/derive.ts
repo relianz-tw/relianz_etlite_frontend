@@ -8,11 +8,18 @@ export const phasesBefore = (phase: number): number[] => VAT_PHASES.filter(p => 
 
 export type PeriodStatus = 'matched' | 'pending' | 'notFiled';
 
-export type TaskKind = 'invoiceBook' | 'shortfall' | 'surplus' | 'review';
+export type TaskKind = 'invoiceBook' | 'mismatch' | 'review';
+
+/** 差額方向：short＝帳簿少於申報書（需補登）；over＝帳簿多於申報書（需減少） */
+export type TaskDirection = 'short' | 'over';
 
 export interface ReconcileTask {
   id: string;
   kind: TaskKind;
+  /** 已完成（該面向無差額）：清單仍保留此列並打勾，讓使用者看得出哪些已處理完 */
+  done: boolean;
+  /** mismatch 才有；done 時不帶 */
+  direction?: TaskDirection;
   /** 需補登的交易面向；invoiceBook／review 沒有 */
   side?: 'out' | 'in';
   title: string;
@@ -35,16 +42,54 @@ export interface PeriodReconcile {
  * 一律取後端已算好的合計欄位，避免前端自行加總。
  */
 const OUT_AMOUNT_FIELD = 'OUT_SALES_GRAND_TOTAL';
-/** 銷項稅金：401／403 共用的「應稅合計稅額(2)」，金額欄的銷售額總計沒有對應稅額欄故另指定 */
-const OUT_TAX_FIELD = 'OUT_TAXABLE_TAX_SUM';
-/** 進項各金額欄與其稅額欄（得扣抵進項合計－進貨及費用／固定資產的稅額） */
-const IN_AMOUNT_FIELDS: { fieldCode: string; taxFieldCode: string; label: string }[] = [
-  { fieldCode: 'IN_PURCHASE_AMT_SUM', taxFieldCode: 'IN_PURCHASE_TAX_SUM', label: '進貨及費用' },
-  { fieldCode: 'IN_ASSET_AMT_SUM', taxFieldCode: 'IN_ASSET_TAX_SUM', label: '固定資產' },
+
+interface CheckAspect {
+  id: string;
+  fieldCode: string;
+  /** 對應的稅額欄（得扣抵進項合計／應稅合計稅額）；金額欄本身沒有稅額故另指定 */
+  taxFieldCode: string;
+  side: 'out' | 'in';
+  pendingTitle: string;
+  doneTitle: string;
+}
+
+/**
+ * 三個固定檢查面向：待完成清單一律列出這三項，相符的打勾保留在畫面上，讓使用者看得出哪些已處理完。
+ * 標題刻意不講「多於／不足」——使用者測試顯示看不懂方向，統一說「金額不符」，差在哪留給下方比對表。
+ */
+const CHECK_ASPECTS: CheckAspect[] = [
+  {
+    id: 'out',
+    fieldCode: OUT_AMOUNT_FIELD,
+    // 銷項稅金：401／403 共用的「應稅合計稅額(2)」
+    taxFieldCode: 'OUT_TAXABLE_TAX_SUM',
+    side: 'out',
+    pendingTitle: '銷項金額與申報書不符',
+    doneTitle: '銷項已與申報書相符',
+  },
+  {
+    id: 'in-purchase',
+    fieldCode: 'IN_PURCHASE_AMT_SUM',
+    taxFieldCode: 'IN_PURCHASE_TAX_SUM',
+    side: 'in',
+    pendingTitle: '進項金額與申報書不符（進貨及費用）',
+    doneTitle: '進項（進貨及費用）已相符',
+  },
+  {
+    id: 'in-asset',
+    fieldCode: 'IN_ASSET_AMT_SUM',
+    taxFieldCode: 'IN_ASSET_TAX_SUM',
+    side: 'in',
+    pendingTitle: '進項金額與申報書不符（固定資產）',
+    doneTitle: '進項（固定資產）已相符',
+  },
 ];
 
+/** 不符時共用的說明：細節一律交給比對表，不在這裡解釋方向 */
+const MISMATCH_DESCRIPTION = '帳簿與申報書的金額不一致，請查看下方比對表確認差異。';
+
 /** 會產生補登／檢查任務的合計欄；這些欄都沒問題時才會落到 review（見 deriveReconcile 結尾） */
-const TOTAL_FIELDS = [OUT_AMOUNT_FIELD, ...IN_AMOUNT_FIELDS.map(f => f.fieldCode)];
+const TOTAL_FIELDS = CHECK_ASPECTS.map(a => a.fieldCode);
 
 /** 差額容許誤差：IN_NONDEDUCT_RATIO 為小數，避免浮點雜訊被誤判成有差異 */
 const DELTA_EPSILON = 1e-6;
@@ -72,7 +117,7 @@ export function phaseRangeLabel(phase: number): string {
 /**
  * 依 compare 回傳推導該期狀態與待完成項目。
  * - filed 為 null：尚未上傳申報書，無從比對
- * - delta < 0：帳簿少於申報值，需補登；delta > 0：帳簿多於申報值，需檢查
+ * - 三個檢查面向一律各產一筆任務：無差額標 done（畫面打勾），有差額才帶金額與方向
  * @param bookCount 該期發票本數；僅在銷項不足時用來判斷是否要先建發票本
  */
 export function deriveReconcile(result: VatCompareResult, bookCount: number): PeriodReconcile {
@@ -82,71 +127,46 @@ export function deriveReconcile(result: VatCompareResult, bookCount: number): Pe
   const diffOf = (fieldCode: string) => result.diffs.find(d => d.fieldCode === fieldCode);
   const tasks: ReconcileTask[] = [];
 
-  const outDiff = diffOf(OUT_AMOUNT_FIELD);
-  if (outDiff && hasDelta(outDiff)) {
-    const amount = Math.abs(outDiff.delta as number);
-    if ((outDiff.delta as number) < 0) {
-      if (bookCount === 0) {
-        tasks.push({
-          id: 'invoiceBook',
-          kind: 'invoiceBook',
-          title: '您尚未有本期發票簿',
-          description: '補登本期銷項發票前，需要先建立本期發票簿（字軌）。',
-        });
-      }
-      const taxDiff = diffOf(OUT_TAX_FIELD);
-      tasks.push({
-        id: 'shortfall-out',
-        kind: 'shortfall',
-        side: 'out',
-        title: '銷項發票不足',
-        description: '申報的銷售額比帳簿多，請補登本期銷項發票。',
-        amount,
-        tax: taxDiff && hasDelta(taxDiff) ? Math.abs(taxDiff.delta as number) : undefined,
-      });
-    } else {
-      tasks.push({
-        id: 'surplus-out',
-        kind: 'surplus',
-        side: 'out',
-        title: '帳簿銷項多於申報',
-        description: '帳簿的銷售額比申報書多，請檢查是否重複登錄或期別錯置。',
-        amount,
-      });
-    }
-  }
-
-  IN_AMOUNT_FIELDS.forEach(({ fieldCode, taxFieldCode, label }) => {
-    const d = diffOf(fieldCode);
-    if (!d || !hasDelta(d)) return;
-    const amount = Math.abs(d.delta as number);
-    const taxDiff = diffOf(taxFieldCode);
-    if ((d.delta as number) < 0) {
-      tasks.push({
-        id: `shortfall-${fieldCode}`,
-        kind: 'shortfall',
-        side: 'in',
-        title: `進項憑證不足（${label}）`,
-        description: `申報的${label}金額比帳簿多，請補登本期進項憑證。`,
-        amount,
-        tax: taxDiff && hasDelta(taxDiff) ? Math.abs(taxDiff.delta as number) : undefined,
-      });
-    } else {
-      tasks.push({
-        id: `surplus-${fieldCode}`,
-        kind: 'surplus',
-        side: 'in',
-        title: `帳簿進項多於申報（${label}）`,
-        description: `帳簿的${label}金額比申報書多，請檢查是否重複登錄或期別錯置。`,
-        amount,
-      });
-    }
+  // 發票簿（字軌）是補登銷項發票的前置步驟，一律列出；建好之後打勾留在清單上，
+  // 使用者才對得出自己已經做過哪幾步
+  tasks.push({
+    id: 'invoiceBook',
+    kind: 'invoiceBook',
+    done: bookCount > 0,
+    title: bookCount > 0 ? '本期發票簿已建立' : '您尚未有本期發票簿',
+    description: bookCount > 0 ? '' : '補登本期銷項發票前，需要先建立本期發票簿（字軌）。',
   });
 
-  // 有欄位不符、但沒有任何可對應到補登動作的合計欄差額。
+  CHECK_ASPECTS.forEach(aspect => {
+    const d = diffOf(aspect.fieldCode);
+    // 該申報書沒有這個合計欄（compare 沒回）：沒有東西可檢查，不列出空項目
+    if (!d) return;
+
+    if (!hasDelta(d)) {
+      tasks.push({ id: aspect.id, kind: 'mismatch', done: true, side: aspect.side, title: aspect.doneTitle, description: '' });
+      return;
+    }
+
+    const delta = d.delta as number;
+    const direction: TaskDirection = delta < 0 ? 'short' : 'over';
+    const taxDiff = diffOf(aspect.taxFieldCode);
+    tasks.push({
+      id: aspect.id,
+      kind: 'mismatch',
+      done: false,
+      direction,
+      side: aspect.side,
+      title: aspect.pendingTitle,
+      description: MISMATCH_DESCRIPTION,
+      amount: Math.abs(delta),
+      tax: taxDiff && hasDelta(taxDiff) ? Math.abs(taxDiff.delta as number) : undefined,
+    });
+  });
+
+  // 合計欄都相符、但細項欄位不符：沒有可對應到補登動作的差額。
   // 這裡刻意不逐欄列出「三聯式發票銷售額 +NT$109,000」這種清單——使用者測試顯示完全看不懂，
   // 也不知道該做什麼；改成一句結論加「查看比對表」，細節留給下方的比對表
-  if (tasks.length === 0 && result.diffs.some(isMismatch)) {
+  if (tasks.every(t => t.done) && result.diffs.some(isMismatch)) {
     const mismatchCount = result.diffs.filter(isMismatch).length;
     // 合計欄沒有產生補登任務有兩種可能：真的相符，或申報書那欄根本沒填（delta 為 null），兩者說法不同
     const totalsMatch = TOTAL_FIELDS.every(code => {
@@ -156,6 +176,7 @@ export function deriveReconcile(result: VatCompareResult, bookCount: number): Pe
     tasks.push({
       id: 'review',
       kind: 'review',
+      done: false,
       title: totalsMatch ? '總金額相符，但發票分類和申報書不同' : '申報書有欄位沒有填金額',
       description: totalsMatch
         ? `這期的銷售總額與進貨總額都和申報書一致，不用補登交易；差別在於有 ${mismatchCount} 個細項欄位被歸到不同的發票種類。請對照下方比對表確認分類。`
@@ -163,12 +184,15 @@ export function deriveReconcile(result: VatCompareResult, bookCount: number): Pe
     });
   }
 
-  return { ...base, status: tasks.length > 0 ? 'pending' : 'matched', tasks };
+  // 全部打勾（或根本沒有可檢查的欄位）就是相符；此時畫面走綠卡，不渲染這份清單
+  const pending = tasks.some(t => !t.done);
+  return { ...base, status: pending ? 'pending' : 'matched', tasks: pending ? tasks : [] };
 }
 
-/** 該期是否需要查發票本數：只有「已寫入申報書且銷項帳簿少於申報」才會用到，其餘省一次 API */
+/**
+ * 該期是否需要查發票本數：待完成清單一律列出發票簿那一步（完成打勾），所以只要有申報書就要查；
+ * 尚未申報的期別不比對，省一次 API
+ */
 export function needsBookCount(result: VatCompareResult): boolean {
-  if (result.filed === null) return false;
-  const d = result.diffs.find(x => x.fieldCode === OUT_AMOUNT_FIELD);
-  return !!d && hasDelta(d) && (d.delta as number) < 0;
+  return result.filed !== null;
 }
