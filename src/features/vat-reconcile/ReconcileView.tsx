@@ -9,14 +9,13 @@ import Button from '@/components/ui/Button';
 import { appendReturnQuery, buildLedgerPeriodQuery } from '@/features/ledger/urlState';
 import InvoiceBookDialog from '@/features/settings/components/InvoiceBookDialog';
 import { formatInvoicePeriodLabel, parseInvoicePeriodValue, toInvoicePeriodOption } from '@/lib/invoicePeriod';
-import { BookPlus, CircleAlert, CircleCheck, FileUp, Info, Plus, RefreshCw, Table, Upload } from 'lucide-react';
+import { BookPlus, CircleAlert, CircleCheck, FileUp, Info, Plus, Table, Upload } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useMemo, useState } from 'react';
 import CompareFormView from './CompareFormView';
 import CompletionNextStepDialog from './CompletionNextStepDialog';
 import { phaseRangeLabel } from './derive';
 import type { PeriodStatus, ReconcileTask } from './derive';
-import MediaFilesPanel from './MediaFilesPanel';
 import TaskFigures from './TaskFigures';
 import { markReconcileStale, RECONCILE_PATH, useVatReconcile } from './VatReconcileContext';
 import type { PeriodState } from './VatReconcileContext';
@@ -167,7 +166,6 @@ function ReconcileContent({ rocYear }: { rocYear: number }) {
           <PeriodDetail
             rocYear={rocYear}
             period={selected}
-            onReload={reload}
             onCreateBook={() => setBookDialogOpen(true)}
             onImportInvoice={() => setImportDialogOpen(true)}
             onAddTransaction={side => setTxSide(side === 'in' ? 'purchase' : 'sales')}
@@ -216,13 +214,12 @@ function ReconcileContent({ rocYear }: { rocYear: number }) {
 interface PeriodDetailProps {
   rocYear: number;
   period: PeriodState;
-  onReload: () => void;
   onCreateBook: () => void;
   onImportInvoice: () => void;
   onAddTransaction: (side: 'out' | 'in') => void;
 }
 
-function PeriodDetail({ rocYear, period, onReload, onCreateBook, onImportInvoice, onAddTransaction }: PeriodDetailProps) {
+function PeriodDetail({ rocYear, period, onCreateBook, onImportInvoice, onAddTransaction }: PeriodDetailProps) {
   const { data } = period;
 
   const heading = (
@@ -233,12 +230,6 @@ function PeriodDetail({ rocYear, period, onReload, onCreateBook, onImportInvoice
           {data ? ` · ${data.formKind}` : ''}
         </h2>
         <PeriodBadge period={period} />
-      </div>
-      <div className="flex items-center gap-1">
-        {data && <MediaFilesPanel key={period.phase} rocYear={rocYear} phase={period.phase} />}
-        <Button variant="ghost" size="sm" icon={RefreshCw} onClick={onReload} disabled={period.loading}>
-          重新比對
-        </Button>
       </div>
     </div>
   );
