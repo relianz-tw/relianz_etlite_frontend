@@ -4,7 +4,7 @@ import { useRef, type ReactNode } from 'react';
 import { useInitialization } from '../state/InitializationContext';
 import { useRegistrationIdentify } from '../hooks/useRegistrationIdentify';
 import { PARTNERSHIP_AGREEMENT_CODE, classifyEntity, inferOrgType, registrationDocsFor } from '../reports/registrationDocs';
-import { COMPANY_REGISTRATION_KEY, IDENTIFY_MAX_SIZE_MB, ORG_TYPE_LABEL, hasRegistrationData } from '../reports';
+import { IDENTIFY_MAX_SIZE_MB, ORG_TYPE_LABEL, getIdentifiableDoc, hasRegistrationData } from '../reports';
 import { RegistrationMismatchDialog } from './RegistrationMismatchDialog';
 import { RegistrationSummaryCard } from './RegistrationSummaryCard';
 import { StepPageHeader } from '@/components/initialization/StepPageHeader';
@@ -23,13 +23,11 @@ export function RegistrationDocsPage() {
   const { state, dispatch } = useInitialization();
   const identify = useRegistrationIdentify();
   const nav = { onPrev: () => dispatch({ type: 'PREV_STEP' }), onNext: () => dispatch({ type: 'NEXT_STEP' }), nextLabel: '下一頁' };
-  const recognizing = identify.status === 'recognizing';
 
   // 公司或商號由付款資料的公司名稱判斷；判斷不出來就列全部
   const kind = classifyEntity(state.payment.companyName);
   // 股東名簿只有股份有限公司要，判準與 inferOrgType 一樣看公司名稱
   const docs = registrationDocsFor(kind, state.registrationFiles, state.payment.companyName.includes('股份有限公司'));
-  const showSummary = !!state.registrationFiles.REGISTRATION_ITEMS && hasRegistrationData(state.reports);
 
   // 還判斷不出公司或商號時列的是兩類文件的聯集，標必填會誤導（公司不需要商業抄本），所以只有判定出來才標
   const showMarks = !!kind;
@@ -53,7 +51,7 @@ export function RegistrationDocsPage() {
       <StepPageHeader kicker='登記資料' title='上傳登記文件' badges={['客戶提供']} nav={nav}>
         <p className='text-sm text-neutral-mid'>
           請上傳您有的最新登記文件，供事務所核對公司（行號）資料。檔案格式 PDF 或圖片，{MAX_SIZE_MB}MB 以內。
-          其中「最新設立或變更登記事項表」上傳後會自動辨識，公司資料與董監事名單會帶入後面的頁面。
+          其中登記事項表、商業抄本與統一發票購票證上傳後會自動辨識，公司資料、董監事（合夥人）名單與稅籍編號會帶入後面的頁面。
         </p>
         {/* 依公司名稱判定公司或商號，決定下面列哪幾份文件；判定結果與修正入口收在同一塊，見 DESIGN.md「情境摘要區塊」 */}
         {kind && (
@@ -75,40 +73,47 @@ export function RegistrationDocsPage() {
       </StepPageHeader>
       <SectionCard>
         <div className='flex flex-col divide-y divide-neutral-blue-gray/30'>
-          {docs.map(doc => (
-            <DocRow
-              key={doc.code}
-              title={doc.title}
-              hint={doc.hint ?? (showMarks && doc.optional ? '沒有這份文件可以不傳。' : undefined)}
-              required={showMarks ? !doc.optional : undefined}
-              fileName={state.registrationFiles[doc.code]}
-              recognizing={doc.identifiable && recognizing}
-              onPick={file => {
-                dispatch({ type: 'SET_REGISTRATION_FILE', payload: { docType: doc.code, fileName: file.name } });
-                if (doc.identifiable) identify.run(file);
-                if (doc.code === PARTNERSHIP_AGREEMENT_CODE) inferFromFiles(true);
-              }}
-              onClear={() => {
-                dispatch({ type: 'SET_REGISTRATION_FILE', payload: { docType: doc.code, fileName: null } });
-                // 連同辨識結果一併丟棄，卡片才不會留著一份沒有來源的資料；已帶到後面頁面的值不回收
-                if (doc.identifiable) dispatch({ type: 'CLEAR_REPORT', payload: { reportId: COMPANY_REGISTRATION_KEY } });
-                if (doc.code === PARTNERSHIP_AGREEMENT_CODE) inferFromFiles(false);
-              }}
-              extra={
-                doc.identifiable && (
-                  <>
-                    {identify.message && (
-                      <p className={`flex items-start gap-1.5 text-xs ${identify.status === 'error' ? 'text-semantic-error' : 'text-semantic-warm-dark'}`}>
-                        <TriangleAlert size={14} className='mt-0.5 shrink-0' />
-                        <span>{identify.message}</span>
-                      </p>
-                    )}
-                    {showSummary && <RegistrationSummaryCard />}
-                  </>
-                )
-              }
-            />
-          ))}
+          {docs.map(doc => {
+            // 三份可辨識文件各自有自己的辨識狀態與摘要卡，不互相干擾
+            const spec = doc.identifiable ? getIdentifiableDoc(doc.code) : undefined;
+            const docState = identify.stateOf(doc.code);
+            const recognizing = docState.status === 'recognizing';
+            const showSummary = !!spec && !!state.registrationFiles[doc.code] && hasRegistrationData(state.reports, spec.formCode);
+            return (
+              <DocRow
+                key={doc.code}
+                title={doc.title}
+                hint={doc.hint ?? (showMarks && doc.optional ? '沒有這份文件可以不傳。' : undefined)}
+                required={showMarks ? !doc.optional : undefined}
+                fileName={state.registrationFiles[doc.code]}
+                recognizing={recognizing}
+                onPick={file => {
+                  dispatch({ type: 'SET_REGISTRATION_FILE', payload: { docType: doc.code, fileName: file.name } });
+                  if (spec) identify.run(doc.code, file);
+                  if (doc.code === PARTNERSHIP_AGREEMENT_CODE) inferFromFiles(true);
+                }}
+                onClear={() => {
+                  dispatch({ type: 'SET_REGISTRATION_FILE', payload: { docType: doc.code, fileName: null } });
+                  // 連同辨識結果一併丟棄，卡片才不會留著一份沒有來源的資料；已帶到後面頁面的值不回收
+                  if (spec) dispatch({ type: 'CLEAR_REPORT', payload: { reportId: spec.formCode } });
+                  if (doc.code === PARTNERSHIP_AGREEMENT_CODE) inferFromFiles(false);
+                }}
+                extra={
+                  spec && (
+                    <>
+                      {docState.message && (
+                        <p className={`flex items-start gap-1.5 text-xs ${docState.status === 'error' ? 'text-semantic-error' : 'text-semantic-warm-dark'}`}>
+                          <TriangleAlert size={14} className='mt-0.5 shrink-0' />
+                          <span>{docState.message}</span>
+                        </p>
+                      )}
+                      {showSummary && <RegistrationSummaryCard spec={spec} />}
+                    </>
+                  )
+                }
+              />
+            );
+          })}
         </div>
       </SectionCard>
 

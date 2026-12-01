@@ -1,7 +1,7 @@
 'use client';
 
 import { useInitialization } from '../../state/InitializationContext';
-import { FORM_LIST, buildReportPages, describePeriods, getOpenYearOptions, isFormApplicable, isSoleOrPartnership, registrationApprovedDate, resolveToday, toGregorianYear } from '../../reports';
+import { buildReportPages, describePeriods, getOpenYearOptions, isSoleOrPartnership, registrationApprovedDate, resolveToday, toGregorianYear } from '../../reports';
 import { StepPageHeader, type StepNavProps } from '@/components/initialization/StepPageHeader';
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
@@ -335,32 +335,20 @@ export function Step2Operating() {
           </div>
         )}
 
+        {/* 需要備齊哪些文件改在各段的開始頁列（營所稅 STEP.CIT_INTRO、營業稅 vatIntro 頁），
+            這裡只預告接下來分成哪幾段，免得同一份清單在相隔兩頁的地方出現兩次 */}
         {isOverOneYear && hasYear && state.openYear !== null && (
           <div className='flex flex-col gap-3.5 py-6'>
             <div className='flex items-center gap-3'>
               <StepBadge n={4} done />
-              <h2 className='text-lg font-bold text-neutral-dark'>請先備齊以下文件</h2>
+              <h2 className='text-lg font-bold text-neutral-dark'>接下來要做的事</h2>
             </div>
             <p className='text-[15px] text-neutral-mid'>
-              請準備民國 {state.openYear - 1} 年度的結算申報資料。接下來會一頁一頁呈現表單，每一頁都可以上傳文件快速帶入資料，也可以直接手動輸入。
+              {vatPages.length > 0
+                ? `接下來會分成營所稅、營業稅兩段逐頁核對資料（營業稅${[requiredVat && `必備 ${requiredVat}`, optionalVat && `選填 ${optionalVat}`].filter(Boolean).join('、')}）。每一段開始前都會列出需要備齊的文件。`
+                : '接下來會逐頁核對民國 ' + (state.openYear - 1) + ' 年度營所稅結算申報書的各張表，開始前會先列出需要備齊的文件。'}
+              每一頁都可以上傳文件快速帶入資料，也可以直接手動輸入。
             </p>
-            <ul className='grid list-inside list-disc grid-cols-1 gap-x-8 gap-y-1.5 text-[15px] text-neutral-dark nav:grid-cols-2'>
-              {FORM_LIST.filter(form => form.taxType === 'cit' && isFormApplicable(form.formCode, state.orgType, { openYear: state.openYear, establishYear: state.establishYear })).map(form => (
-                <li key={form.formNo}>
-                  {form.title}
-                  {form.optional && '（如有）'}
-                </li>
-              ))}
-              {vatPages.length > 0 && (
-                <li className='nav:col-span-2'>
-                  營業人銷售額與稅額申報書（每一期擇一填 401 或 403）
-                  <ul className='mt-1 flex list-none flex-col gap-0.5 pl-5 text-[13px] text-neutral-mid'>
-                    {requiredVat && <li>必備：{requiredVat}</li>}
-                    {optionalVat && <li>選填：{optionalVat}</li>}
-                  </ul>
-                </li>
-              )}
-            </ul>
           </div>
         )}
 

@@ -8,6 +8,12 @@ import { useReference } from '../reference/ReferenceContext';
 import { useInitialization } from '../state/InitializationContext';
 import { buildRequiredDocs } from '../reports';
 
+/** 展開後的分段順序，與使用者實際走到的頁面順序一致（營所稅各表走完才進營業稅各期） */
+const SECTIONS = [
+  { taxType: 'cit' as const, title: '營所稅' },
+  { taxType: 'vat' as const, title: '營業稅' },
+];
+
 /**
  * 這間公司這條開帳路徑需要的文件清單（封面＋步驟 4 逐頁），可展開查看每一份的狀態：
  * 最左是使用者會走到的頁面順序，最右只分「有資料／沒資料」——
@@ -46,28 +52,41 @@ export function RequiredDocsChecklist() {
         {summary}
       </button>
       {open && (
-        // 不分必填／選填兩區，依使用者實際走到的頁面順序一路編號；選填改在名稱後面標徽章
-        <ul className='flex flex-col gap-1.5 pt-1'>
-          {docs.map((doc, index) => {
-            const filled = doc.status !== 'empty';
+        // 分營所稅／營業稅兩段，各段內依使用者實際走到的頁面順序從 1 編號；
+        // 必填／選填不另外分區，選填改在名稱後面標徽章
+        <div className='flex flex-col gap-3 pt-1'>
+          {SECTIONS.map(section => {
+            const sectionDocs = docs.filter(doc => doc.taxType === section.taxType);
+            // 未滿一年或還沒選開帳基準日時沒有營業稅期別頁，整段不顯示
+            if (sectionDocs.length === 0) return null;
             return (
-              <li key={doc.key} className='flex items-center gap-2 text-[13px]'>
-                <span className='w-5 shrink-0 text-right tabular-nums text-neutral-mid'>{index + 1}</span>
-                <span className={cn('min-w-0 flex-1 truncate', filled ? 'text-neutral-dark' : 'text-neutral-mid')}>{doc.label}</span>
-                {!doc.required && <Badge tone='neutral'>選填</Badge>}
-                {/* 狀態文字與匯入覆蓋確認視窗同一套講法 */}
-                {filled ? (
-                  <span className='flex shrink-0 items-center gap-1 text-xs text-semantic-success'>
-                    <CircleCheck size={14} />
-                    有資料
-                  </span>
-                ) : (
-                  <span className='shrink-0 text-xs text-neutral-mid'>沒資料</span>
-                )}
-              </li>
+              <div key={section.taxType} className='flex flex-col gap-1.5'>
+                <span className='text-xs font-semibold text-neutral-mid'>{section.title}</span>
+                <ul className='flex flex-col gap-1.5'>
+                  {sectionDocs.map((doc, index) => {
+                    const filled = doc.status !== 'empty';
+                    return (
+                      <li key={doc.key} className='flex items-center gap-2 text-[13px]'>
+                        <span className='w-5 shrink-0 text-right tabular-nums text-neutral-mid'>{index + 1}</span>
+                        <span className={cn('min-w-0 flex-1 truncate', filled ? 'text-neutral-dark' : 'text-neutral-mid')}>{doc.label}</span>
+                        {!doc.required && <Badge tone='neutral'>選填</Badge>}
+                        {/* 狀態文字與匯入覆蓋確認視窗同一套講法 */}
+                        {filled ? (
+                          <span className='flex shrink-0 items-center gap-1 text-xs text-semantic-success'>
+                            <CircleCheck size={14} />
+                            有資料
+                          </span>
+                        ) : (
+                          <span className='shrink-0 text-xs text-neutral-mid'>沒資料</span>
+                        )}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             );
           })}
-        </ul>
+        </div>
       )}
     </div>
   );

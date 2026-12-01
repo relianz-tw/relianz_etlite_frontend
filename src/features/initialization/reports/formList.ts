@@ -66,6 +66,11 @@ export function toGregorianYear(rocYear: number): number {
   return rocYear + ROC_YEAR_OFFSET;
 }
 
+/** 西元年轉民國年（如文件上的核准設立日期換成設立年度） */
+export function toRocYear(gregorianYear: number): number {
+  return gregorianYear - ROC_YEAR_OFFSET;
+}
+
 /** 尚未辨識時某表預設撈的 metadata 年度：營所稅為開帳年 -1（前一年度結算），營業稅 401／403 為開帳年 */
 export function getDefaultFormYear(formCode: SettlementReportId, openYear: number): number {
   return getFormItem(formCode).taxType === 'vat' ? openYear : openYear - 1;

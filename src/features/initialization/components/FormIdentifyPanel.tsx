@@ -4,7 +4,7 @@ import { useReference } from '../reference/ReferenceContext';
 import { useInitialization } from '../state/InitializationContext';
 import { AUTO_FILLED_FIELD_KEYS, FORM_LIST, buildRequiredDocs, formatPeriodLabel, getCurrentOpenYear, getVatReportKey, isMaskedValue, lockedCoverValues, resolveToday } from '../reports';
 import { hasValue, sameValue, toLocations, toRowValues, toValueMap } from '../reports/identifiedValues';
-import { identifiedImageUrl, identifyCit, type IdentifiedForm } from '@/api/peit';
+import { getIdentifyErrorMessage, identifiedImageUrl, identifyCit, type IdentifiedForm } from '@/api/peit';
 import Button from '@/components/ui/Button';
 import { getFriendlyErrorMessage } from '@/lib/errors';
 import { toJpegFile } from '@/lib/imageToJpeg';
@@ -274,7 +274,7 @@ export function FormIdentifyPanel({ required = false, vatPeriod = false, pageKey
       // 辨識失敗時檔案照樣留在這一頁，使用者可以對著它手動輸入
       if (vatPeriod && pageKey && uploaded) setVatUpload(pageKey, uploaded);
       setStatus('error');
-      setMessage(getFriendlyErrorMessage(err, '辨識失敗，請重試或改用手動輸入'));
+      setMessage(getIdentifyErrorMessage(err, '辨識失敗，請重試或改用手動輸入'));
     }
   };
 
