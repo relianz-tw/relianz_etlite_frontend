@@ -34,11 +34,11 @@ export function Step6Done() {
     loadBankAccounts();
   }, []);
 
-  // 後端在這支裡順手刪掉草稿與原件，所以開發要反覆走流程就得重建全部資料。
-  // 已請後端加 keepDraft 參數（見 docs/backend-api-requests-2026-12-01.md 第 1 項），上線後這裡帶旗標即可
+  // 後端預設在這支裡順手刪掉草稿與原件，開發要反覆走流程就得重建全部資料，所以帶 keepDraft。
+  // 後端只在開發／測試環境認這個旗標，正式環境照常刪除，帶了不會有副作用
   useEffect(() => {
     if (state.completed) return;
-    completeInitialization()
+    completeInitialization({ keepDraft: true })
       .then(() => dispatch({ type: 'COMPLETE' }))
       .catch(() => {
         // 標記完成失敗不影響使用者體驗（已可進系統），僅後端統計會晚一點才更新

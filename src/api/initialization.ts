@@ -60,10 +60,16 @@ export function getInitializationOpeningBalance(userUuid: string): Promise<Openi
   return apiFetch(`/ael/initialization/openbook?userUuid=${encodeURIComponent(userUuid)}`);
 }
 
-/** 標記開帳精靈完成；initCompletedAt 為 RFC3339 */
-export function completeInitialization(): Promise<{ companyUuid: string; initCompletedAt: string }> {
+/**
+ * 標記開帳精靈完成；initCompletedAt 為 RFC3339。
+ * keepDraft=true 時後端保留草稿與原件（只在開發／測試環境生效，正式環境一律當 false 照常刪除），
+ * draftKept 才是後端實際有沒有保留，不要用帶了 true 去推斷。
+ */
+export function completeInitialization(
+  options: { keepDraft?: boolean } = {},
+): Promise<{ companyUuid: string; initCompletedAt: string; draftKept?: boolean }> {
   return apiFetch('/ael/initialization/complete', {
     method: 'POST',
-    body: JSON.stringify({ companyUuid: COMPANY_UUID }),
+    body: JSON.stringify({ companyUuid: COMPANY_UUID, ...options }),
   });
 }
