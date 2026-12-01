@@ -21,6 +21,7 @@ import React, {
   useState,
 } from 'react';
 import {
+  deleteDraft,
   deleteDraftFile,
   downloadDraftFile,
   DRAFT_CONFLICT_CODE,
@@ -71,6 +72,10 @@ interface InitializationContextValue {
   state: InitializationState;
   dispatch: React.Dispatch<InitializationAction>;
   clearSession: () => void;
+  /** 把草稿（雲端＋本機）整份丟掉、流程退回第一步；只有開發測試入口的「重新開始」會用 */
+  resetFlow: () => Promise<void>;
+  /** 有沒有填到一半的進度可以接續（還原完成後才準） */
+  hasRestorableDraft: boolean;
   /** 還原完成（含必要時等雲端草稿）；未完成前頁面先不畫，避免先閃出第一步再跳到上次的進度 */
   ready: boolean;
   /** 401／403 各期別頁上傳辨識的原件（key = 期別頁 key）；同時存在後端，重新整理後從後端取回 */
@@ -487,10 +492,33 @@ export function InitializationProvider({ children }: { children: React.ReactNode
   };
 
   // 只清這個分頁的暫存；雲端草稿與原件在開帳完成（complete）時由後端自動刪除、封存，前端不處理
+  // （唯一的例外是下面的 resetFlow，開發測試入口要主動把草稿砍掉重來）
   function clearSession() {
     sessionStorage.removeItem(SESSION_KEY);
     sessionStorage.removeItem(DRAFT_VERSION_KEY);
     sessionStorage.removeItem(DRAFT_SAVED_KEY);
+  }
+
+  /**
+   * 開發測試入口的「重新開始」：雲端草稿、原件、本機暫存與畫面狀態全部清掉，重新建一份空草稿。
+   * 不走重新整理，是因為 beforeunload 會攔下來問一次，對「我就是要丟掉」的使用者沒有意義。
+   */
+  async function resetFlow() {
+    await deleteDraft().catch(() => {
+      // 雲端刪不掉（斷線、本來就沒有）仍照常把這個分頁重置：下次儲存會以 baseVersion 0 重建
+    });
+    clearSession();
+    recordVersion(0);
+    lastSavedJsonRef.current = null;
+    // 剛把雲端那份刪掉，接下來建的是全新的一份，不必再問使用者要不要覆蓋
+    overwriteOkRef.current = true;
+    overwriteAskedRef.current = false;
+    rawDispatch({ type: 'RESET_FLOW' });
+    history.replaceState({ step: STEP.TERMS, reportIndex: 0, base: true, v: FLOW_VERSION } satisfies HistoryStepState, '');
+    setSavedAt(null);
+    setSaveError(false);
+    // 不在這裡補建空草稿：reducer 的新狀態這一刻還沒進 stateRef，存下去會是舊內容。
+    // 雲端暫時沒有草稿不會壞，saveDraftNow 遇到「草稿已被刪除」會自己以 baseVersion 0 重建
   }
 
   return (
@@ -499,6 +527,8 @@ export function InitializationProvider({ children }: { children: React.ReactNode
         state,
         dispatch,
         clearSession,
+        resetFlow,
+        hasRestorableDraft: !isBlankDraft(state),
         ready: mounted,
         vatUploads,
         setVatUpload,

@@ -10,7 +10,7 @@ export function InitializationHeader() {
   const stepIndex = getStepperIndex(state);
 
   // 只能點走到過的位置（含往回）；還沒走到的頁要一頁頁按「下一頁」過去，不然會略過
-  // 步驟 2／4／6 在「下一頁」時做的資料交接（見 canGoToStepGroup 與 getStepEntry 的說明）
+  // 步驟 2／4／7 在「下一頁」時做的資料交接（見 canGoToStepGroup 與 getStepEntry 的說明）
   const canGoTo = (index: number) => canGoToStepGroup(index, state);
 
   return (
@@ -21,7 +21,7 @@ export function InitializationHeader() {
         steps={INITIALIZATION_STEPPER_ITEMS}
         currentIndex={stepIndex}
         canGoTo={canGoTo}
-        onStepClick={index => dispatch({ type: 'GO_TO_STEP', payload: getStepEntry(index, state.reportPages) })}
+        onStepClick={index => dispatch({ type: 'GO_TO_STEP', payload: getStepEntry(index, state) })}
         className='nav:w-[600px]'
       />
     </header>

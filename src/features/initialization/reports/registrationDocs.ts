@@ -1,4 +1,5 @@
 import type { OrgType } from '../state/initializationReducer';
+import { BUSINESS_TRANSCRIPT_CODE, INVOICE_PERMIT_CODE, REGISTRATION_ITEMS_CODE } from './registrationKeys';
 
 export interface RegistrationDoc {
   /** 文件類型代碼（後端上傳 API 上線後作為 docType） */
@@ -6,16 +7,16 @@ export interface RegistrationDoc {
   title: string;
   /** 標題下方的補充說明，只有需要交代「什麼情況才要傳」的文件才給 */
   hint?: string;
-  /** 上傳後會跑欄位辨識並把資料帶往後面的頁面；目前只有登記事項表（formNo 14）有 */
+  /** 上傳後會跑欄位辨識並把資料帶往後面的頁面；哪幾份、帶去哪裡見 registrationForm.ts 的 IDENTIFIABLE_DOCS */
   identifiable?: boolean;
   /** 沒有這份文件可以不傳；只有合夥契約是選填（與 FORM_LIST.optional 同一種標法） */
   optional?: boolean;
 }
 
 const APPROVAL_LETTER: RegistrationDoc = { code: 'APPROVAL_LETTER', title: '最新設立或變更核准函' };
-const REGISTRATION_ITEMS: RegistrationDoc = { code: 'REGISTRATION_ITEMS', title: '最新設立或變更登記事項表', identifiable: true };
-const INVOICE_PERMIT: RegistrationDoc = { code: 'INVOICE_PERMIT', title: '最新統一發票購票證或國稅局核准公文' };
-const BUSINESS_TRANSCRIPT: RegistrationDoc = { code: 'BUSINESS_TRANSCRIPT', title: '最新設立或變更商業抄本' };
+const REGISTRATION_ITEMS: RegistrationDoc = { code: REGISTRATION_ITEMS_CODE, title: '最新設立或變更登記事項表', identifiable: true };
+const INVOICE_PERMIT: RegistrationDoc = { code: INVOICE_PERMIT_CODE, title: '最新統一發票購票證或國稅局核准公文', identifiable: true };
+const BUSINESS_TRANSCRIPT: RegistrationDoc = { code: BUSINESS_TRANSCRIPT_CODE, title: '最新設立或變更商業抄本', identifiable: true };
 const ARTICLES: RegistrationDoc = { code: 'ARTICLES', title: '最新公司章程' };
 const SHAREHOLDER_LIST: RegistrationDoc = { code: 'SHAREHOLDER_LIST', title: '股東名簿' };
 export const PARTNERSHIP_AGREEMENT_CODE = 'PARTNERSHIP_AGREEMENT';

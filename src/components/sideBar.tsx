@@ -249,10 +249,11 @@ const Sidebar = ({
         {/* 申報對帳任務卡：全站可見，提示 401／403 與帳簿發票是否一致 */}
         <SidebarTaskCard />
 
-        {/* 臨時入口：開帳精靈流程開發驗收用，正式串接完成、可從既有流程（如付款完成頁）進入後移除 */}
+        {/* 臨時入口：開帳精靈流程開發驗收用，正式串接完成、可從既有流程（如付款完成頁）進入後移除。
+            entry=ask 讓開帳頁在已有草稿時先問要接續還是重新開始（見 DraftEntryDialog） */}
         <div className="shrink-0 border-t border-dashed border-brand-tan/40 p-3">
           <Link
-            href="/initialization"
+            href="/initialization?entry=ask"
             className="flex items-center gap-1.5 rounded-md border border-dashed border-brand-tan/50 px-3 py-2 text-sm text-brand-tan-dark transition-colors hover:bg-brand-tan/10"
           >
             <FlaskConical size={16} />

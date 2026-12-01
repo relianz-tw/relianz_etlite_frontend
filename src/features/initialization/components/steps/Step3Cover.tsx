@@ -1,7 +1,7 @@
 'use client';
 
 import { useInitialization } from '../../state/InitializationContext';
-import { getCurrentOpenYear, getDefaultFormYear, resolveToday, type ReportPageSpec } from '../../reports';
+import { getCurrentOpenYear, getDefaultFormYear, isIntroPage, resolveToday, type ReportPageSpec } from '../../reports';
 import { readOnboardingCompany } from '../../utils/onboardingCompany';
 import { ReportPageView } from '../ReportPageView';
 import { useEffect } from 'react';
@@ -64,8 +64,9 @@ export function Step3Cover() {
       spec={coverSpec}
       taxYear={coverYear}
       kicker='封面'
-      // 封面算逐頁核對的第 1 份（進入就有已走一步的感覺），後面各頁再加 1；一年內新設立無需核對各表，不顯示進度與上傳區
-      progress={isOverOneYear ? { value: 1, max: state.reportPages.length + 1 } : undefined}
+      // 封面算逐頁核對的第 1 份（進入就有已走一步的感覺），後面各頁再加 1；一年內新設立無需核對各表，不顯示進度與上傳區。
+      // 份數只數要核對的文件，營業稅開始頁那種說明頁不算（與 Step4Reports 同一套編號）
+      progress={isOverOneYear ? { value: 1, max: state.reportPages.filter(page => !isIntroPage(page)).length + 1 } : undefined}
       showIdentify={isOverOneYear}
       nextLabel='下一頁'
       onNext={handleNext}

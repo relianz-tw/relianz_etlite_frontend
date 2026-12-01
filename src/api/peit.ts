@@ -8,6 +8,8 @@
  */
 import { apiFetch, apiFetchFile, buildQuery } from './client';
 import { COMPANY_UUID } from './config';
+import { ApiError, getFriendlyErrorMessage } from '@/lib/errors';
+import { ERROR_MESSAGES } from '@/lib/errorCodes';
 import { normalizeDateToIso } from '@/lib/utils';
 
 /** dataType：0 文字、1 金額元（可負）、2 小數、3 日期、4 布林、5 純整數（年數、份數等，非金額）、6 百分比（顯示值，20＝20%，可負） */
@@ -100,7 +102,12 @@ export interface IdentifiedForm {
   taxYear: number;
   /** 該表 Gemini 辨識耗時（毫秒）；僅供觀察效能，畫面不使用 */
   geminiMs?: number;
-  /** 單路失敗碼（0019／0025／0029）；成功為 null */
+  /**
+   * 單路失敗碼；成功為 null。
+   * 0003 年份不符或頁碼不對、0004 該年度沒有這張表的欄位表、0006 metadata 規格類錯誤、
+   * 0019 讀檔／渲染／定位失敗、0025 JSON 解析失敗、0029 呼叫 AI 失敗。
+   * 畫面一律直接顯示後端的 errorMessage，不查 ERROR_MESSAGES 字典。
+   */
   errorCode: string | null;
   errorMessage: string;
   /** 僅 401／403 會傳：申報始月、結月 */
@@ -124,7 +131,11 @@ export interface CitIdentifyResult {
   /** 開帳民國年（回傳請求帶入的 openingYear） */
   openingYear?: number;
   profile: Record<string, boolean | null>;
-  /** 固定 13 筆（11 張營所稅＋401＋403），請用 formCode 對應，不要用陣列下標 */
+  /**
+   * 申報書各表＋登記類文件（公司登記事項表、商業登記抄本、統一發票購票證）。
+   * 筆數會隨後端改版增減（13 → 14 → 16），**一律用 formCode 對應，不要用陣列下標**；
+   * 找不到想要的 formCode 時視為「這份檔案沒有該表」，不當成錯誤。
+   */
   forms: IdentifiedForm[];
 }
 
@@ -294,7 +305,7 @@ export function identifiedImageUrl(image?: IdentifiedImage): string | undefined 
   return `${base.replace(/\/$/, '')}/${image.url.replace(/^\//, '')}`;
 }
 
-/** 依文件編號（1–12）與民國年取得該表欄位 metadata */
+/** 依文件編號（1–16，見 reports/formList.ts 與 reports/registrationForm.ts）與民國年取得該表欄位 metadata */
 export function getFormMetadata(formNo: number, taxYear: number): Promise<FormMetadata> {
   return apiFetch<FormMetadata>(`/ael/peit/form/metadata${buildQuery({ formNo, taxYear })}`);
 }
@@ -315,6 +326,24 @@ export function identifyCit(file: File, openingYear: number, page?: number): Pro
     // 多頁並行 AI 辨識耗時較長，逾時放寬到 180 秒
     signal: AbortSignal.timeout(180_000),
   });
+}
+
+/** metadata 規格類錯誤：後端的欄位表與這份文件對不上（整支請求層級與單表 errorCode 都可能出現） */
+export const IDENTIFY_METADATA_ERROR_CODE = '0006';
+
+/** 0006 沒有後端說明時的講法；共用字典的「查無相關資料」在辨識情境會讓使用者以為是查詢失敗 */
+const METADATA_ERROR_MESSAGE = '這份文件的欄位規格後端尚未支援，請改用手動輸入或回報客服';
+
+/**
+ * 辨識失敗要顯示的訊息。除了 0006 之外都走共用的親善化邏輯（見 getFriendlyErrorMessage）；
+ * 0006 時後端若有中文說明仍以它為準，只有在會落到共用字典那句時才換成辨識情境的講法。
+ */
+export function getIdentifyErrorMessage(error: unknown, fallback: string): string {
+  if (!(error instanceof ApiError) || error.errorCode !== IDENTIFY_METADATA_ERROR_CODE) {
+    return getFriendlyErrorMessage(error, fallback);
+  }
+  const message = getFriendlyErrorMessage(error, METADATA_ERROR_MESSAGE);
+  return message === ERROR_MESSAGES[IDENTIFY_METADATA_ERROR_CODE] ? METADATA_ERROR_MESSAGE : message;
 }
 
 /** confirm 的單一欄位值：依 dataType 只填對應的 value*，其餘留 null */

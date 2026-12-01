@@ -1,6 +1,6 @@
 import type { InitializationState } from '../state/initializationReducer';
 import { getFormItem, ORG_TYPE_FIELD } from './formList';
-import { getPageLabel, isPageFilled, resolveReportPage } from './reportPages';
+import { getPageLabel, isIntroPage, isPageFilled, resolveReportPage } from './reportPages';
 
 /** 封面不在步驟 4 的逐頁清單（它是步驟 3），但同樣是這條路徑要備齊的文件，所以補在最前面 */
 export const COVER_CODE = 'CIT_COVER';
@@ -15,6 +15,8 @@ export interface RequiredDoc {
   reportKey: string;
   /** 分「必填／選填」兩區用 */
   required: boolean;
+  /** 清單分段用：封面與營所稅各表為 cit，401／403 期別頁為 vat */
+  taxType: 'cit' | 'vat';
   status: RequiredDocStatus;
   /** 辨識來源的檔名；手填或未填沒有 */
   sourceName?: string;
@@ -63,14 +65,23 @@ export function buildRequiredDocs(state: DocsState, { vatUploads, sourceFiles }:
   const base = [
     // 營所稅的必填／選填看 FORM_LIST 的 optional（財產目錄、未攤銷費用明細表、兩份扣繳相關文件為「如有」）；
     // 營業稅看期別本身是否落在開帳年度（ReportPageSpec.required），營所稅各頁的 required 一律是 false，不能拿來判斷
-    { key: COVER_CODE, label: getFormItem(COVER_CODE).title, reportKey: COVER_CODE, required: !getFormItem(COVER_CODE).optional, sourceName: undefined as string | undefined },
-    ...state.reportPages.map(spec => {
+    {
+      key: COVER_CODE,
+      label: getFormItem(COVER_CODE).title,
+      reportKey: COVER_CODE,
+      required: !getFormItem(COVER_CODE).optional,
+      taxType: getFormItem(COVER_CODE).taxType,
+      sourceName: undefined as string | undefined,
+    },
+    // 營業稅開始頁不是要備齊的文件，排除（見 reportPages 的 isIntroPage）
+    ...state.reportPages.filter(spec => !isIntroPage(spec)).map(spec => {
       const { reportKey, formCode } = resolveReportPage(spec, state.vatChoices);
       return {
         key: spec.key,
         label: getPageLabel(spec, state.vatChoices),
         reportKey,
         required: spec.period ? spec.required : !getFormItem(formCode).optional,
+        taxType: spec.period ? ('vat' as const) : getFormItem(formCode).taxType,
         sourceName: spec.period ? vatUploads[spec.key]?.name : undefined,
       };
     }),

@@ -22,6 +22,21 @@ export interface ReportPageSpec {
   /** 僅營業稅期別頁有 */
   period?: { rocYear: number; phase: number };
   required: boolean;
+  /**
+   * 不是要核對的文件，而是一張說明頁。目前只有 vatIntro（營業稅開始頁，排在第一期之前）。
+   * 它排在步驟內而不是另開一個 STEP，因為營業稅各期都住在 currentReportIndex 裡，
+   * 另開步驟會讓 stepRank（step × 1000 + reportIndex）的大小順序反過來，maxVisited 就不準了。
+   * 所有「逐頁資料」的推導（備齊清單、送出、未填提醒）都要先用 isIntroPage 把它排除。
+   */
+  kind?: 'vatIntro';
+}
+
+/** 營業稅開始頁的頁面 key */
+export const VAT_INTRO_KEY = 'VAT_INTRO';
+
+/** 這一頁是說明頁而不是要填的文件 */
+export function isIntroPage(spec: ReportPageSpec | undefined): boolean {
+  return spec?.kind !== undefined;
 }
 
 export interface VatPeriod {
@@ -85,7 +100,8 @@ export function buildVatPeriods(openYear: number, baseDate: string, today: Date)
 }
 
 /**
- * 步驟 4 要逐頁核對的所有頁面，順序：營所稅各表 → 營業稅各期（由舊到新，每期擇一填 401 或 403）。
+ * 步驟 4 要逐頁核對的所有頁面，順序：營所稅各表 → 營業稅開始頁 → 營業稅各期（由舊到新，每期擇一填 401 或 403）。
+ * 沒有任何營業稅期別時（未滿一年、尚未選開帳基準日）連開始頁也不放。
  */
 export function buildReportPages({ openYear, baseDate, today, orgType = null, establishYear = null }: { openYear: number; baseDate: string; today: Date; orgType?: OrgType; establishYear?: number | null }): ReportPageSpec[] {
   const cit: ReportPageSpec[] = CIT_PAGE_ORDER.filter(formCode => isFormApplicable(formCode, orgType, { openYear, establishYear })).map(formCode => ({
@@ -102,8 +118,10 @@ export function buildReportPages({ openYear, baseDate, today, orgType = null, es
     period: { rocYear: p.rocYear, phase: p.phase },
     required: p.required,
   }));
+  if (vat.length === 0) return cit;
 
-  return [...cit, ...vat];
+  const vatIntro: ReportPageSpec = { key: VAT_INTRO_KEY, formCode: 'VAT_401', taxYear: openYear, required: false, kind: 'vatIntro' };
+  return [...cit, vatIntro, ...vat];
 }
 
 /** 依年度分組描述期別，如「民國 114 年 1–2、3–4 月；民國 115 年 1–2 月」 */

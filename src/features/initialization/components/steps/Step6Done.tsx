@@ -34,6 +34,8 @@ export function Step6Done() {
     loadBankAccounts();
   }, []);
 
+  // 後端在這支裡順手刪掉草稿與原件，所以開發要反覆走流程就得重建全部資料。
+  // 已請後端加 keepDraft 參數（見 docs/backend-api-requests-2026-12-01.md 第 1 項），上線後這裡帶旗標即可
   useEffect(() => {
     if (state.completed) return;
     completeInitialization()

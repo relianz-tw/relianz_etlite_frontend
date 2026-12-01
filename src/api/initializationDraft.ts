@@ -58,6 +58,14 @@ export function saveDraft(params: { step: number; reportIndex: number; state: un
   });
 }
 
+/**
+ * 刪除整份草稿與其原件。開帳完成時後端會自己刪，所以正常流程不會用到；
+ * 目前只有開發測試入口的「重新開始」會呼叫（見 features/initialization/components/DraftEntryDialog）。
+ */
+export function deleteDraft(): Promise<unknown> {
+  return apiFetch(`/ael/initialization/draft${buildQuery({ companyUuid: COMPANY_UUID })}`, { method: 'DELETE' });
+}
+
 export type DraftFileKind = 'REPORT_SOURCE' | 'VAT_PERIOD';
 
 export interface DraftFileMeta {

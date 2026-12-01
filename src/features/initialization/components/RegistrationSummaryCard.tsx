@@ -3,7 +3,7 @@
 import { CircleCheck, Loader2, TriangleAlert } from 'lucide-react';
 import SectionCard from '@/components/ui/SectionCard';
 import { useFormMetadata } from '../hooks/useFormMetadata';
-import { COMPANY_REGISTRATION_KEY, OFFICER_COLUMN_KEYS, REGISTRATION_FORM_NO, REGISTRATION_FORM_YEAR, REGISTRATION_SUMMARY_GROUPS } from '../reports';
+import type { DocRowSection, IdentifiableDocSpec } from '../reports';
 import { useInitialization } from '../state/InitializationContext';
 import { ReportFieldRow } from './ReportFieldRow';
 import { RowCards } from './ReportTable';
@@ -11,14 +11,15 @@ import { PaperStoreProvider } from './paper/PaperStore';
 import { useInitPaperStore } from './paper/useInitPaperStore';
 
 /**
- * 登記事項表的辨識結果摘要。
- * 這張表約 100 個欄位，開帳只用得到十幾個，所以不畫完整紙本頁、也不給對照面板；
- * 欄位標籤與型別一律取自 metadata，沒有辨識到值的欄位不顯示。
+ * 登記文件（登記事項表、商業登記抄本、統一發票購票證）的辨識結果摘要。
+ * 這幾張表最多近百個欄位、開帳只用得到十幾個，所以不畫完整紙本頁、也不給對照面板；
+ * 要顯示哪些欄位由該文件的 IdentifiableDocSpec 決定，欄位標籤與型別一律取自 metadata，
+ * 沒有辨識到值的欄位不顯示。
  */
-export function RegistrationSummaryCard() {
+export function RegistrationSummaryCard({ spec }: { spec: IdentifiableDocSpec }) {
   const { state, dispatch } = useInitialization();
-  const { page, loading, error, retry } = useFormMetadata(REGISTRATION_FORM_NO, REGISTRATION_FORM_YEAR);
-  const report = state.reports[COMPANY_REGISTRATION_KEY];
+  const { page, loading, error, retry } = useFormMetadata(spec.formNo, spec.formYear);
+  const report = state.reports[spec.formCode];
 
   if (loading) {
     return (
@@ -49,14 +50,17 @@ export function RegistrationSummaryCard() {
   }
 
   const fields = report?.fields ?? {};
-  const groups = REGISTRATION_SUMMARY_GROUPS.map(group => ({
-    title: group.title,
-    // 只畫辨識到有值的欄位，不然整張卡會變成一堆空格
-    fields: group.keys.map(key => page.fieldMap[key]).filter(field => field && (fields[field.key]?.value ?? '') !== ''),
-  })).filter(group => group.fields.length > 0);
+  const groups = spec.summaryGroups
+    .map(group => ({
+      title: group.title,
+      // 只畫辨識到有值的欄位，不然整張卡會變成一堆空格
+      fields: group.keys.map(key => page.fieldMap[key]).filter(field => field && (fields[field.key]?.value ?? '') !== ''),
+    }))
+    .filter(group => group.fields.length > 0);
 
-  const officerColumns = OFFICER_COLUMN_KEYS.map(key => page.fieldMap[key]).filter(Boolean);
-  const hasOfficers = (report?.rows.length ?? 0) > 0 && officerColumns.length > 0;
+  const rowSection = spec.rowSection;
+  const rowColumns = rowSection ? rowSection.columnKeys.map(key => page.fieldMap[key]).filter(Boolean) : [];
+  const hasRows = (report?.rows.length ?? 0) > 0 && rowColumns.length > 0;
   const appliedCount = groups.reduce((sum, group) => sum + group.fields.length, 0) + (report?.rows.length ?? 0);
 
   return (
@@ -75,33 +79,43 @@ export function RegistrationSummaryCard() {
                 key={field.key}
                 field={field}
                 data={fields[field.key] ?? { value: '', aiFilled: false }}
-                // 公司聯絡電話是各份文件共用的欄位，改這裡會一併更新封面與其餘報表（見 setReportFieldSynced）
-                onChange={value => dispatch({ type: 'SET_REPORT_FIELD', payload: { reportId: COMPANY_REGISTRATION_KEY, key: field.key, value } })}
+                // 公司聯絡電話等是各份文件共用的欄位，改這裡會一併更新封面與其餘報表（見 setReportFieldSynced）
+                onChange={value => dispatch({ type: 'SET_REPORT_FIELD', payload: { reportId: spec.formCode, key: field.key, value } })}
               />
             ))}
           </div>
         </div>
       ))}
 
-      {hasOfficers && <OfficerList columns={officerColumns} page={page} />}
+      {hasRows && rowSection && <DocRowList formCode={spec.formCode} section={rowSection} columns={rowColumns} page={page} />}
 
       <div className='flex flex-col gap-0.5 text-xs text-neutral-mid'>
-        <span>這些資料會自動帶入後面的公司資料與投資人明細表，之後仍可修改。</span>
-        {hasOfficers && <span>名單僅含董監事，其餘股東請於投資人明細表補齊。</span>}
+        <span>{spec.summaryNote}</span>
+        {hasRows && rowSection?.note && <span>{rowSection.note}</span>}
       </div>
     </SectionCard>
   );
 }
 
-/** 董監事名單沿用可重複列的卡片式明細；登記表 metadata 沒有 tables[]，欄位自己挑 */
-function OfficerList({ columns, page }: { columns: Parameters<typeof RowCards>[0]['columns']; page: NonNullable<ReturnType<typeof useFormMetadata>['page']> }) {
-  const store = useInitPaperStore(COMPANY_REGISTRATION_KEY, page);
+/** 明細列沿用可重複列的卡片式明細；這幾張表的 metadata 沒有 tables[]，欄位由 spec 自己挑 */
+function DocRowList({
+  formCode,
+  section,
+  columns,
+  page,
+}: {
+  formCode: string;
+  section: DocRowSection;
+  columns: Parameters<typeof RowCards>[0]['columns'];
+  page: NonNullable<ReturnType<typeof useFormMetadata>['page']>;
+}) {
+  const store = useInitPaperStore(formCode, page);
   if (!store) return null;
   return (
     <div className='flex flex-col gap-3'>
-      <span className='text-xs font-medium text-neutral-mid'>董事監察人名單</span>
+      <span className='text-xs font-medium text-neutral-mid'>{section.title}</span>
       <PaperStoreProvider value={store}>
-        <RowCards columns={columns} addLabel='新增一位董監事' />
+        <RowCards columns={columns} addLabel={section.addLabel} />
       </PaperStoreProvider>
     </div>
   );

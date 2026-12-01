@@ -5,7 +5,7 @@ import { isMaskedValue, lockedCoverValues, STEP } from '../../state/initializati
 import { useFormMetadata } from '../../hooks/useFormMetadata';
 import { useAddressPostal } from '../../hooks/useAddressPostal';
 import { isSameAddress } from '../../utils/addressCompare';
-import { ORG_TYPE_LABEL, findFormInMessage, formTitleOf, getCurrentOpenYear, getDefaultFormYear, getFormItem, getPageLabel, isPageFilled, resolveReportPage, resolveToday } from '../../reports';
+import { ORG_TYPE_LABEL, findFormInMessage, formTitleOf, getCurrentOpenYear, getDefaultFormYear, getFormItem, getPageLabel, isIntroPage, isPageFilled, resolveReportPage, resolveToday } from '../../reports';
 import { orgTypeMatchesName } from '../../reports/registrationDocs';
 import { toOpeningBalancePayload } from '../../reports/balanceSheetMapping';
 import { buildConfirmForms } from '../../reports/confirmPayload';
@@ -45,7 +45,10 @@ export function Step5Confirm() {
   // 尚未填寫的頁面：只提醒不阻擋，點了可跳回該頁補填（補完用「下一頁」走回確認頁）
   const missingPages = hasReports
     ? state.reportPages.flatMap((spec, index) =>
-        isPageFilled(state.reports, resolveReportPage(spec, state.vatChoices).reportKey) ? [] : [{ index, label: getPageLabel(spec, state.vatChoices) }]
+        // 營業稅開始頁沒有要填的東西，不列進未填清單
+        isIntroPage(spec) || isPageFilled(state.reports, resolveReportPage(spec, state.vatChoices).reportKey)
+          ? []
+          : [{ index, label: getPageLabel(spec, state.vatChoices) }]
       )
     : [];
 

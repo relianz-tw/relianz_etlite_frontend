@@ -2,6 +2,7 @@
 
 import type { FieldBBox } from '@/api/peit';
 import { buildEmptyRow, buildInitialReportsState, isSoleOrPartnership, ORG_TYPE_FIELD } from '../reports';
+import { COMPANY_REGISTRATION_KEY, REGISTRATION_REPORT_KEYS } from '../reports/registrationKeys';
 import type { ReportPageSpec, VatFormCode } from '../reports/reportPages';
 import type { ReportFieldDef } from '../reports/types';
 
@@ -81,7 +82,7 @@ export interface ReportData {
  * 畫面流程的版本號。步驟編號是存進草稿的，流程一改舊草稿的數字就對不上畫面，
  * 所以每次調整步驟順序都要加一，RESTORE_STATE 會據此把對不上的草稿退回第一步（資料保留）。
  */
-export const FLOW_VERSION = 4;
+export const FLOW_VERSION = 5;
 
 /**
  * 這份草稿是不是改版前存的（沒有這個欄位的舊草稿也算）。步驟編號對不上現在的畫面，位置不能信。
@@ -100,7 +101,7 @@ export interface InitializationState {
   /** 這份草稿是用哪一版流程存的，見 FLOW_VERSION */
   flowVersion: number;
   currentStep: number;
-  /** 步驟 7（報表核對）目前顯示第幾份，對應 reportPages 的索引 */
+  /** 步驟 8（報表核對）目前顯示第幾份，對應 reportPages 的索引 */
   currentReportIndex: number;
   /**
    * 走到過的最遠位置。步驟列只開放點到這裡：這些畫面的「下一頁」資料交接
@@ -274,6 +275,8 @@ export const initialState: InitializationState = {
 
 export type InitializationAction =
   | { type: 'RESTORE_STATE'; payload: InitializationState }
+  /** 開發測試用的「重新開始」：整份回到流程起點（見 components/DraftEntryDialog） */
+  | { type: 'RESET_FLOW' }
   | { type: 'NEXT_STEP' }
   | { type: 'PREV_STEP' }
   | { type: 'GO_TO_STEP'; payload: { step: number; reportIndex?: number } }
@@ -339,11 +342,12 @@ export type InitializationAction =
 
 // ==================== 步驟導航邏輯 ====================
 // 步驟順序：1=合約　2=付款資料（測試用，代替尚未串接的付款環節）　3=登記文件上傳　4=營運狀況
-//          5=負責人／合夥人資料（僅滿一年的獨資、合夥）　6=封面／公司資料　7=逐頁核對報表（僅滿一年）
-//          8=銀行帳戶　9=確認　10=完成
+//          5=負責人／合夥人資料（僅滿一年的獨資、合夥）　6=營所稅開始頁　7=封面／公司資料
+//          8=逐頁核對報表（僅滿一年；營業稅開始頁是其中一頁，見 reports/reportPages.ts 的 vatIntro）
+//          9=銀行帳戶　10=確認　11=完成
 // 付款資料排最前面，是因為那裡的統一編號決定了要上傳哪一組登記文件（公司或商號）；
 // 登記文件接在後面，是因為後端辨識登記事項表會把公司基本資料帶入更後面的頁面
-// 步驟 4 選「未滿一年」時無結算申報書可核對，6 之後直接跳到銀行帳戶頁，略過步驟 7 的報表頁
+// 營運狀況選「未滿一年」時無結算申報書可核對：略過營所稅開始頁，公司資料頁之後直接跳到銀行帳戶頁，不進報表頁
 // 銀行帳戶頁排在確認之前，是因為它要拿步驟 7 資產負債表的銀行存款來勾稽各帳戶的期初餘額
 // 改動這個順序時記得同步 FLOW_VERSION、utils/stepper.ts 與 app/initialization/initialization-client.tsx
 
@@ -358,11 +362,13 @@ export const STEP = {
   REGISTRATION_DOCS: 3,
   OPERATING: 4,
   PARTNERS: 5,
-  COMPANY: 6,
-  REPORTS: 7,
-  BANK_ACCOUNTS: 8,
-  CONFIRM: 9,
-  DONE: 10,
+  /** 營所稅的開始頁：接下來要做什麼、要準備哪些文件、怎麼操作 */
+  CIT_INTRO: 6,
+  COMPANY: 7,
+  REPORTS: 8,
+  BANK_ACCOUNTS: 9,
+  CONFIRM: 10,
+  DONE: 11,
 } as const;
 
 export interface StepTarget {
@@ -390,8 +396,12 @@ export function getPrevStep(state: InitializationState): StepTarget {
       return { step: STEP.REGISTRATION_DOCS, reportIndex: 0 };
     case STEP.PARTNERS:
       return { step: STEP.OPERATING, reportIndex: 0 };
-    case STEP.COMPANY:
+    case STEP.CIT_INTRO:
       return needsPartnersPage(state) ? { step: STEP.PARTNERS, reportIndex: 0 } : { step: STEP.OPERATING, reportIndex: 0 };
+    // 未滿一年沒有結算申報書可核對，不經過營所稅開始頁（見 getNextStep 的 OPERATING）
+    case STEP.COMPANY:
+      if (state.operatingStatus === 'over_one_year') return { step: STEP.CIT_INTRO, reportIndex: 0 };
+      return { step: STEP.OPERATING, reportIndex: 0 };
     case STEP.REPORTS:
       if (state.currentReportIndex > 0) return { step: STEP.REPORTS, reportIndex: state.currentReportIndex - 1 };
       return { step: STEP.COMPANY, reportIndex: 0 };
@@ -415,8 +425,12 @@ export function getNextStep(state: InitializationState): StepTarget {
     case STEP.REGISTRATION_DOCS:
       return { step: STEP.OPERATING, reportIndex: 0 };
     case STEP.OPERATING:
-      return needsPartnersPage(state) ? { step: STEP.PARTNERS, reportIndex: 0 } : { step: STEP.COMPANY, reportIndex: 0 };
+      if (needsPartnersPage(state)) return { step: STEP.PARTNERS, reportIndex: 0 };
+      // 未滿一年沒有結算申報書可核對，營所稅開始頁講的事情都不適用，直接進公司資料頁
+      return { step: state.operatingStatus === 'over_one_year' ? STEP.CIT_INTRO : STEP.COMPANY, reportIndex: 0 };
     case STEP.PARTNERS:
+      return { step: STEP.CIT_INTRO, reportIndex: 0 };
+    case STEP.CIT_INTRO:
       return { step: STEP.COMPANY, reportIndex: 0 };
     case STEP.COMPANY:
       return state.operatingStatus === 'over_one_year' ? { step: STEP.REPORTS, reportIndex: 0 } : { step: STEP.BANK_ACCOUNTS, reportIndex: 0 };
@@ -464,8 +478,8 @@ function setReportField(
  */
 export const SHARED_FIELD_KEYS = new Set(['HDR_VAT_NO', 'HDR_COMPANY_NAME', 'HDR_OWNER_NAME', 'HDR_ADDRESS', 'HDR_PHONE', 'HDR_TAX_REG_NO']);
 
-/** 登記事項表的辨識結果存在 reports 的這個 key；放這裡是因為 reducer 要用，reports/registrationForm.ts 由此 re-export */
-export const COMPANY_REGISTRATION_KEY = 'COMPANY_REGISTRATION';
+/** 三份會辨識的登記文件存進 reports 的 key；定義在 reports/registrationKeys.ts（見該檔說明） */
+export { COMMERCIAL_TRANSCRIPT_KEY, COMPANY_REGISTRATION_KEY, INVOICE_PURCHASE_CERT_KEY, REGISTRATION_REPORT_KEYS } from '../reports/registrationKeys';
 
 /**
  * 登記事項表辨識過之後，這些封面欄位就以它為準：畫面鎖住不給改，
@@ -580,6 +594,10 @@ function visit(state: InitializationState, target: StepTarget): InitializationSt
 
 export function initializationReducer(state: InitializationState, action: InitializationAction): InitializationState {
   switch (action.type) {
+    // 從頭再走一次：只留 URL 帶進來的 userUuid 與測試用的模擬日期，其餘全部回初始值
+    case 'RESET_FLOW':
+      return { ...initialState, userUuid: state.userUuid, simulatedDate: state.simulatedDate };
+
     case 'RESTORE_STATE': {
       // 流程改版後舊草稿的步驟號對不上現在的畫面（雲端草稿換 session key 也擋不住），
       // 資料全部留著，只把進度退回第一步讓使用者重走一次
@@ -729,8 +747,9 @@ export function initializationReducer(state: InitializationState, action: Initia
     case 'APPLY_IDENTIFIED_FORM': {
       const { reportId, taxYear, fields, rows, locations, source } = action.payload;
       let reports = state.reports;
-      // 登記事項表辨識過之後，公司識別欄位以它為準：其餘申報書辨識出不同的值不覆蓋，只記下來提醒使用者
-      const locked = reportId === COMPANY_REGISTRATION_KEY ? null : lockedCoverValues(state.reports);
+      // 登記事項表辨識過之後，公司識別欄位以它為準：其餘申報書辨識出不同的值不覆蓋，只記下來提醒使用者。
+      // 登記類文件自己不受這個鎖限制（它們的共用欄位本來就另外走 SET_REPORT_FIELD，見 withoutSharedFields）
+      const locked = REGISTRATION_REPORT_KEYS.has(reportId) ? null : lockedCoverValues(state.reports);
       const conflicts = { ...state.registrationConflicts };
       for (const [key, value] of Object.entries(fields)) {
         const registered = locked?.[key];
