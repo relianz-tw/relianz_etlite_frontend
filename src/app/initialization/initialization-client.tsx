@@ -58,9 +58,19 @@ export function InitializationClient() {
   const { currentStep, currentReportIndex } = state;
   const searchParams = useSearchParams();
   const uuid = searchParams.get('uuid');
-  // 開發測試入口（側欄「導入」）會帶 ?entry=ask，進場時問要接續還是重新開始；問過就不再問
-  const [entryAsked, setEntryAsked] = useState(false);
-  const askEntry = searchParams.get('entry') === 'ask' && !entryAsked && ready && hasRestorableDraft;
+  // 開發測試入口（側欄「導入」）會帶 ?entry=ask，進場時問要接續還是重新開始。
+  // 進來就把參數收下並從網址移除，所以只有「剛按下導入」的這一次會問：之後重新整理、按瀏覽器上一頁
+  // 都不會再跳同一個視窗（流程的步驟記在 history.state，所以換網址時要原樣保留）
+  const [entryAsk, setEntryAsk] = useState(false);
+  useEffect(() => {
+    if (searchParams.get('entry') !== 'ask') return;
+    setEntryAsk(true);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('entry');
+    history.replaceState(history.state, '', `${url.pathname}${url.search}${url.hash}`);
+  }, [searchParams]);
+  // 有沒有草稿可接續要等還原完成才知道
+  const askEntry = entryAsk && ready && hasRestorableDraft;
 
   // 登入機制上線前，userUuid 由 URL ?uuid= 帶入（見 /onboarding/payment/success 的「前往開帳設定」按鈕）
   useEffect(() => {
@@ -95,7 +105,7 @@ export function InitializationClient() {
 
   return (
     <>
-      {askEntry && <DraftEntryDialog onClose={() => setEntryAsked(true)} />}
+      {askEntry && <DraftEntryDialog onClose={() => setEntryAsk(false)} />}
       {renderStep(currentStep, state.operatingStatus)}
     </>
   );
