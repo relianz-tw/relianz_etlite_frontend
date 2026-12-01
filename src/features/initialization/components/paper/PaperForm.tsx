@@ -90,7 +90,8 @@ function AmountRows({ rows }: { rows: ReportRowDef[] }) {
 
   const shown = rows.filter(r => isFieldShown(r.main, store));
   const hasPairs = shown.some(r => r.adj);
-  const hasChip = shown.some(r => r.main.officialCode || r.main.refNo);
+  // 對帳模式不顯示紙本代號：格子本身已是狀態卡片，再掛一排編號只是雜訊
+  const hasChip = !store.renderValue && shown.some(r => r.main.officialCode || r.main.refNo);
 
   // 辨識帶入後欄位很多的區塊，沒有金額（0 或空白）的列預設收合，只留有數字的列
   // 算式欄位（小計、合計）也一樣：帶入的是 0 或試算結果是 0 就收起來；有數字（帶入、輸入或試算出來）才留著

@@ -31,7 +31,8 @@ export default function LedgerTaskPanel({ dateFrom, dateTo }: LedgerTaskPanelPro
   const data = periods.find(p => p.phase === target.phase)?.data;
   if (!data) return null;
 
-  const shortfalls = data.tasks.filter(task => task.kind === 'shortfall');
+  // 帳簿頁只列「還沒補平、且帳簿少於申報書」的項目——這裡能直接做的就是補交易
+  const shortfalls = data.tasks.filter(task => !task.done && task.direction === 'short');
   if (data.status === 'notFiled' || (data.status === 'pending' && shortfalls.length === 0)) return null;
 
   return (

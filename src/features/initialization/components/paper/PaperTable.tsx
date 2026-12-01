@@ -116,7 +116,9 @@ function cellMinWidthClass(field: ReportFieldDef): string {
 
 /** 格子：紙本編號放輸入框左側同一行（對帳模式為三值）；欄標題已經有代號時格子不再重複顯示 */
 function Cell({ field, hideCode }: { field: ReportFieldDef; hideCode?: boolean }) {
-  const hasCode = !hideCode && (field.officialCode || field.refNo);
+  const store = usePaperStore();
+  // 對帳模式不顯示紙本代號：格子本身已是狀態卡片，再掛一排編號只是雜訊
+  const hasCode = !hideCode && !store.renderValue && (field.officialCode || field.refNo);
   return (
     <div className={cn('flex items-center gap-1.5', cellMinWidthClass(field))}>
       {hasCode && <span className='shrink-0 text-[11px] font-bold leading-none text-brand-blue'>{[field.officialCode, field.refNo].filter(Boolean).join(' ')}</span>}
@@ -329,8 +331,8 @@ const border = 'border border-neutral-blue-gray/30';
                   {cells.map((c, i) => (
                     <th key={i} colSpan={c.colSpan} rowSpan={c.rowSpan} className={cn(border, 'px-2 py-2 text-center align-middle')}>
                       {c.text}
-                      {c.official && <span className='ml-1 text-brand-blue'>({c.official})</span>}
-                      {c.refNo && <span className='ml-1 text-brand-blue'>{c.refNo}</span>}
+                      {!store.renderValue && c.official && <span className='ml-1 text-brand-blue'>({c.official})</span>}
+                      {!store.renderValue && c.refNo && <span className='ml-1 text-brand-blue'>{c.refNo}</span>}
                     </th>
                   ))}
                   {level === 0 && gridRepeatable && !store.renderValue && <th rowSpan={headerDepth} className={cn(border, 'w-14 nav:w-10')} />}
