@@ -48,7 +48,7 @@ export function SourceUploadSection({ pageKey, required, vatPeriod }: SourceUplo
       {vatPeriod ? '重新上傳' : '新增檔案'}
     </Button>
   );
-  const checklist = <RequiredDocsChecklist />;
+  const checklist = <RequiredDocsChecklist onlyTaxType={vatPeriod ? 'vat' : undefined} />;
 
   return (
     <div className='flex flex-col gap-3'>

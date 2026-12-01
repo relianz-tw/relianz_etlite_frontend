@@ -19,6 +19,8 @@ interface ReferenceContextValue {
   addSourceFile: (file: File) => Promise<{ id: string; error?: unknown }>;
   /** 先刪後端、成功才從列表移除；後端刪除失敗會 throw，列表維持原樣 */
   removeSourceFile: (id: string) => Promise<void>;
+  /** 只清前端記憶體的列表、不打後端；後端的原件由整份草稿刪除時一併處理（見 InitializationContext.resetFlow） */
+  resetSourceFiles: () => void;
   /** 對照面板是否展開 */
   open: boolean;
   /** 使用者按按鈕展開／收合；按過之後自動展開就不再覆寫他的選擇 */
@@ -58,6 +60,11 @@ export function ReferenceProvider({ children }: { children: ReactNode }) {
     sourceFilesRef.current = next;
     setSourceFiles(next);
   }, []);
+
+  const resetSourceFiles = useCallback(() => {
+    commit([]);
+    setFocusedField(null);
+  }, [commit]);
 
   const addSourceFile = useCallback(
     async (file: File) => {
@@ -110,8 +117,8 @@ export function ReferenceProvider({ children }: { children: ReactNode }) {
   }, [commit]);
 
   const value = useMemo(
-    () => ({ sourceFiles, addSourceFile, removeSourceFile, open, toggleOpen, autoOpen, focusedField, setFocusedField }),
-    [sourceFiles, addSourceFile, removeSourceFile, open, toggleOpen, autoOpen, focusedField]
+    () => ({ sourceFiles, addSourceFile, removeSourceFile, resetSourceFiles, open, toggleOpen, autoOpen, focusedField, setFocusedField }),
+    [sourceFiles, addSourceFile, removeSourceFile, resetSourceFiles, open, toggleOpen, autoOpen, focusedField]
   );
   return <ReferenceContext.Provider value={value}>{children}</ReferenceContext.Provider>;
 }

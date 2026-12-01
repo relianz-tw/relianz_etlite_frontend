@@ -5,6 +5,7 @@ import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import { getFriendlyErrorMessage } from '@/lib/errors';
 import { toast } from 'sonner';
+import { useReference } from '../reference/ReferenceContext';
 import { useInitialization } from '../state/InitializationContext';
 import { formatDraftDateTime } from './draftTime';
 
@@ -16,12 +17,15 @@ import { formatDraftDateTime } from './draftTime';
  */
 export function DraftEntryDialog({ onClose }: { onClose: () => void }) {
   const { savedAt, resetFlow } = useInitialization();
+  const { resetSourceFiles } = useReference();
   const [resetting, setResetting] = useState(false);
 
   const handleRestart = async () => {
     setResetting(true);
     try {
       await resetFlow();
+      // 營所稅原件列表在另一個 context（ReferenceProvider 包在 InitializationProvider 裡面），要在這一層一起清
+      resetSourceFiles();
       toast('已清除草稿，從第一步重新開始');
       onClose();
     } catch (error) {
