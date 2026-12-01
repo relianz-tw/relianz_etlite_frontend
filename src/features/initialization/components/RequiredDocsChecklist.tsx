@@ -20,12 +20,15 @@ const SECTIONS = [
  * 辨識帶入或自己手填都算有資料，系統自動帶的（組織種類、登記事項表的董監事）不算（見 buildRequiredDocs）。
  * 清單與狀態由 buildRequiredDocs 推導（與匯入覆蓋確認視窗同一份來源）。
  */
-export function RequiredDocsChecklist() {
+export function RequiredDocsChecklist({ onlyTaxType }: { onlyTaxType?: 'cit' | 'vat' }) {
   const { state, vatUploads } = useInitialization();
   const { sourceFiles } = useReference();
   const [open, setOpen] = useState(false);
 
-  const docs = buildRequiredDocs(state, { vatUploads, sourceFiles });
+  // 營業稅期別頁（401／403）只列營業稅文件，營所稅的表不在這一頁處理，列出來只會讓必填數字對不上
+  const docs = buildRequiredDocs(state, { vatUploads, sourceFiles }).filter(
+    doc => !onlyTaxType || doc.taxType === onlyTaxType,
+  );
   // 一份都還沒有資料時整塊不顯示：這時清單只會重述「什麼都還沒有」，佔版面又幫不上忙
   if (docs.every(doc => doc.status === 'empty')) return null;
 
