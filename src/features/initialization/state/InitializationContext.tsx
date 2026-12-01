@@ -513,6 +513,12 @@ export function InitializationProvider({ children }: { children: React.ReactNode
     // 剛把雲端那份刪掉，接下來建的是全新的一份，不必再問使用者要不要覆蓋
     overwriteOkRef.current = true;
     overwriteAskedRef.current = false;
+    // 401／403 原件與辨識暫存都只活在記憶體，不清的話重新開始後期別頁還會看到舊檔、清單也會算成「有資料」
+    setVatUploads({});
+    setPendingVatForms({});
+    vatFileIdsRef.current = {};
+    vatSyncedFileRef.current = {};
+    setVatRestore({ listed: true, failedKeys: [] });
     rawDispatch({ type: 'RESET_FLOW' });
     history.replaceState({ step: STEP.TERMS, reportIndex: 0, base: true, v: FLOW_VERSION } satisfies HistoryStepState, '');
     setSavedAt(null);
