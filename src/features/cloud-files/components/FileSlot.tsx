@@ -58,10 +58,10 @@ export default function FileSlot({ title, file, onUpload }: FileSlotProps) {
               </>
             ) : (
               <>
-                <Button variant="outline" size="sm" icon={Eye} disabled title="假資料無實體檔案">
+                <Button variant="outline" size="sm" icon={Eye} comingSoon="雲端資料夾尚未串接後端 API">
                   預覽
                 </Button>
-                <Button variant="outline" size="sm" icon={Download} disabled title="假資料無實體檔案">
+                <Button variant="outline" size="sm" icon={Download} comingSoon="雲端資料夾尚未串接後端 API">
                   下載
                 </Button>
               </>

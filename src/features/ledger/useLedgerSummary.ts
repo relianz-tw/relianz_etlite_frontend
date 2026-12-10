@@ -76,6 +76,8 @@ export function useLedgerSummary(
   side: Side,
   chartRange: { from: string; to: string },
   ytdRange: { from: string; to: string },
+  /** 變動時強制重抓（例如列表作廢交易後，卡片數字需同步更新） */
+  reloadKey = 0,
 ): UseLedgerSummaryResult {
   const [dailyAmounts, setDailyAmounts] = useState<LedgerDailyAmount[]>([]);
   const [shares, setShares] = useState<ChannelShareDatum[]>([]);
@@ -115,7 +117,7 @@ export function useLedgerSummary(
     return () => {
       cancelled = true;
     };
-  }, [side, chartRange.from, chartRange.to, ytdRange.from, ytdRange.to]);
+  }, [side, chartRange.from, chartRange.to, ytdRange.from, ytdRange.to, reloadKey]);
 
   return { dailyAmounts, shares, totals, ytdTotals, loading, error };
 }

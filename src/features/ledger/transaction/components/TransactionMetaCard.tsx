@@ -53,9 +53,10 @@ interface TransactionMetaCardProps {
   onStartEdit?: () => void;
   onCancelEdit?: () => void;
   onVoidOrDelete?: () => void;
-  onUpdate?: () => void;
   /** 底部危險按鈕文字，銷項為「作廢」、進項為「刪除」 */
   voidLabel?: string;
+  /** 不可作廢／刪除的原因（如無發票憑證、折讓單）；有值時按鈕停用並以 title 顯示原因 */
+  voidBlockReason?: string;
   /** 憑證辨識自動選入費用類別／收入科目時為 true，讓 SubjectPicker 顯示「AI 已為你選擇」提示 */
   aiPickedSubject?: boolean;
   /** 憑證辨識自動帶入且使用者尚未修改的欄位名稱集合，對應欄位顯示綠框＋閃電提示（見 DESIGN.md AI 填入欄位提示） */
@@ -125,8 +126,8 @@ export default function TransactionMetaCard({
   onStartEdit,
   onCancelEdit,
   onVoidOrDelete,
-  onUpdate,
   voidLabel,
+  voidBlockReason,
   aiPickedSubject = false,
   aiFields = EMPTY_AI_FIELDS,
   issueDateError,
@@ -888,13 +889,13 @@ export default function TransactionMetaCard({
 
         {mode === 'edit' && editing && (
           <div className="flex justify-end gap-3 border-t border-neutral-blue-gray/20 pt-4">
-            <Button variant="danger" onClick={onVoidOrDelete}>
+            <Button variant="danger" onClick={onVoidOrDelete} disabled={!!voidBlockReason} title={voidBlockReason}>
               {voidLabel}
             </Button>
             <Button variant="outline" onClick={onCancelEdit}>
               取消
             </Button>
-            <Button variant="primary" onClick={onUpdate}>
+            <Button variant="primary" comingSoon="更新功能尚未串接後端 API">
               更新
             </Button>
           </div>

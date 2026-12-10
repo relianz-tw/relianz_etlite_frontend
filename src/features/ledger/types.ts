@@ -52,6 +52,8 @@ export interface SalesRow {
   paymentChannelUuid?: string | null;
   /** 憑證號碼：invoice.invoiceTrack + invoice.invoiceNumber；無對應憑證時為 undefined */
   voucherNumber?: string;
+  /** 發票 uuid（invoice.uuid）；作廢銷項發票時使用，無對應憑證時為 undefined */
+  invoiceUuid?: string;
   voided: boolean;
   /** 已沖帳金額（累計）；僅應收帳款/應付帳款分頁顯示，已收款/已付款分頁不需要 */
   settledAmount?: number;

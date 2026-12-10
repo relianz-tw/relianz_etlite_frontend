@@ -1220,6 +1220,8 @@ export interface SettlePayableSummaryResult extends SettleSummaryResultBase {
 
 /** GET /ael/ledger/entries/detail 回應的 invoice 區塊；僅型別化本次會使用的欄位 */
 export interface EntryInvoiceDetailDto {
+  /** 發票 uuid（invoice_info.uuid）；作廢／刪除發票時使用 */
+  invoiceUuid: string;
   /** 1 銷項／2 進項 */
   buyOrSell: number;
   invoiceTrack: string;
@@ -1256,6 +1258,24 @@ export interface EntryInvoiceDetailDto {
   unreportedReason: string;
   /** 憑證種類代號，值域 1~7；僅此範圍內才顯示折讓紀錄區塊 */
   ourInvoiceType: number;
+}
+
+/** 銷項發票作廢（POST /ael/vat/output/void）回應 */
+export interface VoidSalesInvoiceResult {
+  invoiceUuid: string;
+  /** 固定為 true */
+  voided: boolean;
+  /** 被追加迴轉分錄並標為作廢的原單 ledger uuid；發票沒有對應原單時為 null */
+  reversedLedgerUuids: string[] | null;
+}
+
+/** 進項發票刪除（DELETE /ael/vat/input）回應 */
+export interface DeletePurchaseInvoiceResult {
+  invoiceUuid: string;
+  /** 固定為 true */
+  deleted: boolean;
+  /** 被追加迴轉分錄並標為作廢的原單 ledger uuid；發票沒有對應原單時為 null */
+  reversedLedgerUuids: string[] | null;
 }
 
 /** GET /ael/ledger/entries/detail 回應的 entry 區塊；僅型別化本次會使用的沖帳狀態與折讓原單摘要欄位 */

@@ -13,6 +13,7 @@ import type { ReadonlyURLSearchParams } from 'next/navigation';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { salesVoidBlockReason } from '../data';
 import type { PurchaseRow, PurchaseSubTab, SalesRow, SalesSubTab, SortKey, SortState } from '../types';
 import { withReturnParam } from '../urlState';
 import { useLongPress } from '../useLongPress';
@@ -33,7 +34,7 @@ type LedgerCardsProps = {
   onSortFieldChange: (key: SortKey | null) => void;
   onSortDirToggle: () => void;
 } & (
-  | { side: 'sales'; subTab: SalesSubTab; rows: SalesRow[]; channelNameByUuid: Map<string, string> }
+  | { side: 'sales'; subTab: SalesSubTab; rows: SalesRow[]; channelNameByUuid: Map<string, string>; onVoid: (row: SalesRow) => void }
   | { side: 'purchase'; subTab: PurchaseSubTab; rows: PurchaseRow[] }
 );
 
@@ -144,6 +145,7 @@ function SalesCard({
   onSelectToggle,
   onLongPressStart,
   searchParams,
+  onVoid,
 }: {
   row: SalesRow;
   subTab: SalesSubTab;
@@ -156,8 +158,10 @@ function SalesCard({
   onSelectToggle: () => void;
   onLongPressStart: (id: string) => void;
   searchParams: ReadonlyURLSearchParams;
+  onVoid: () => void;
 }) {
   const longPress = useLongPress({ onLongPress: () => onLongPressStart(row.id) });
+  const voidBlockReason = salesVoidBlockReason(row);
   return (
     <CardShell
       selectable={selectionMode}
@@ -186,7 +190,7 @@ function SalesCard({
             {row.voided ? (
               <span className="rounded-md bg-surface-cream px-2.5 py-1 text-xs font-semibold text-neutral-mid">已作廢</span>
             ) : (
-              <Button size="sm" variant="ghost" icon={CircleX} disabled title="作廢功能尚未串接後端 API">
+              <Button size="sm" variant="ghost" icon={CircleX} disabled={!!voidBlockReason} title={voidBlockReason ?? undefined} onClick={onVoid}>
                 作廢
               </Button>
             )}
@@ -346,8 +350,7 @@ export default function LedgerCards(props: LedgerCardsProps) {
                 variant="warm"
                 size="sm"
                 icon={Download}
-                disabled={selectedCount === 0}
-                onClick={() => setExportSelectedOpen(true)}
+                comingSoon="匯出所選尚未串接後端 API"
               >
                 匯出所選
               </Button>
@@ -370,7 +373,7 @@ export default function LedgerCards(props: LedgerCardsProps) {
               </div>
               <MobileSortControl sort={props.sort} onFieldChange={props.onSortFieldChange} onDirToggle={props.onSortDirToggle} />
             </div>
-            <Button variant="warm" size="sm" icon={Download} onClick={() => setExportDialogOpen(true)}>
+            <Button variant="warm" size="sm" icon={Download} comingSoon="匯出總表尚未串接後端 API">
               匯出總表
             </Button>
           </>
@@ -407,6 +410,7 @@ export default function LedgerCards(props: LedgerCardsProps) {
               onSelectToggle={() => toggleSelect(row.id)}
               onLongPressStart={enterSelectionMode}
               searchParams={searchParams}
+              onVoid={() => props.onVoid(row)}
             />
           ))
         : props.rows.map(row => (

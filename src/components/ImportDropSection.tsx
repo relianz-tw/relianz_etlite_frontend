@@ -158,8 +158,8 @@ export default function ImportDropSection({
           <Button
             variant="primary"
             className="flex-1"
-            disabled={!onConfirm || !fileName || isBusy}
-            title={onConfirm ? undefined : disabledHint}
+            disabled={!fileName || isBusy}
+            comingSoon={onConfirm ? undefined : disabledHint}
             onClick={() => {
               if (onConfirm && selectedFileRef.current) onConfirm(selectedFileRef.current);
             }}

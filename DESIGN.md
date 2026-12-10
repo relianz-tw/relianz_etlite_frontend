@@ -144,6 +144,18 @@ outline: none（不使用瀏覽器預設藍色外框）
 僅鍵盤導覽（:focus-visible）觸發，滑鼠點擊不顯示，避免棕色等按鈕上出現不搭調的藍色外框
 ```
 
+**Coming Soon（尚未開放）**（功能尚未完成、等待後端 API 的按鈕）
+```
+不論原 variant（primary／outline／warm／ghost／danger）一律改用：
+  Background: #FFFFFF
+  Text: #797C80（neutral-mid）
+  Border: 1px dashed #9AA7B9（neutral-blue-gray）
+不可點擊：disabled、cursor-not-allowed，無 hover 效果
+不套一般 disabled 的 opacity 45%：以虛線框辨識「尚未開放」，與「條件不符暫時不能按」的一般 disabled 區分
+說明：以原生 title 屬性顯示滑鼠停留提示，說明尚未開放原因（沿用 Tab Bar 停用分頁慣例）
+```
+對應元件：`src/components/ui/Button.tsx` 的 `comingSoon` prop（傳入提示文字即套用）。
+
 > Note: Pill variant (border-radius: 9999px) available for marketing / hero CTAs only.
 
 ### Cards & Containers
