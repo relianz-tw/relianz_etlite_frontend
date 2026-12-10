@@ -2,7 +2,7 @@
 
 import { listBankAccounts } from '@/api/bankAccounts';
 import { createChannelRule, createDefaultOtherChannel, listChannelRules } from '@/api/channelRules';
-import { listInvoiceBookPeriods, listInvoiceBooks } from '@/api/invoiceBook';
+import { listInvoiceBookPeriods, listInvoiceBooks, saveInvoiceBook } from '@/api/invoiceBook';
 import { createVendor, initDefaultOtherVendor, listVendors } from '@/api/vendors';
 import type { BankAccountDto, ChannelRuleDto, InvoiceBookDto, VendorDto } from '@/api/types';
 import Badge from '@/components/ui/Badge';
@@ -17,6 +17,7 @@ import TextInput from '@/components/ui/TextInput';
 import Textarea from '@/components/ui/Textarea';
 import ChannelRuleDialog from '@/features/settings/components/ChannelRuleDialog';
 import InitOtherChannelDialog from '@/features/settings/components/InitOtherChannelDialog';
+import InvoiceBookDialog from '@/features/settings/components/InvoiceBookDialog';
 import VendorDialog from '@/features/settings/components/VendorDialog';
 import type { BankAccountRecord, ChannelRuleRecord, VendorRecord } from '@/features/settings/data';
 import { getFriendlyErrorMessage } from '@/lib/errors';
@@ -147,6 +148,7 @@ export default function TransactionMetaCard({
   const [invoiceBooksLoading, setInvoiceBooksLoading] = useState(false);
   const [invoiceBooksError, setInvoiceBooksError] = useState('');
   const [passNumberOpen, setPassNumberOpen] = useState(false);
+  const [newInvoiceBookOpen, setNewInvoiceBookOpen] = useState(false);
 
   // 銷售管道改為串接真實「銷售管道規則」清單，取代原本的假資料選單；僅銷項需要，只載入一次
   // 「其他」管道（各公司 uuid 不同，但固定名稱為「其他」）固定排在清單最末，讓使用者優先看到具體管道
@@ -215,17 +217,52 @@ export default function TransactionMetaCard({
   }, [side, mode]);
 
   // 新增銷項：發票期間變動時重新載入該期間可用發票簿清單；字軌是否符合期別規則已改在設定頁新增發票簿時檢查
-  useEffect(() => {
-    if (side !== 'sales' || mode !== 'create' || form.isAllowance) return;
+  // 選取發票簿：一併帶入聯式、字軌與目前號碼（下拉選取與新增後自動選取共用）
+  const selectInvoiceBook = (invoiceBookId: string, books: InvoiceBookDto[]) => {
+    const book = books.find(b => b.invoiceBookId === invoiceBookId);
+    onChange({
+      invoiceBookUuid: invoiceBookId,
+      invoiceBookPart: book ? book.part : null,
+      ...(book ? { invoiceTrack: book.aphabeticLetter, invoiceSerial: book.currentNum } : {}),
+    });
+  };
+
+  // 載入目前發票期間的發票簿；帶入 selectId 時，若清單中有該本就順便選取（新增發票簿後使用）
+  const loadInvoiceBooks = (selectId?: string) => {
     const parsed = parseInvoicePeriodValue(form.invoicePeriod);
     if (!parsed) return;
     setInvoiceBooksLoading(true);
     setInvoiceBooksError('');
     listInvoiceBooks({ year: parsed.rocYear, phase: parsed.phase })
-      .then(result => setInvoiceBooks(result.invoiceBook))
+      .then(result => {
+        setInvoiceBooks(result.invoiceBook);
+        if (selectId && result.invoiceBook.some(b => b.invoiceBookId === selectId)) selectInvoiceBook(selectId, result.invoiceBook);
+      })
       .catch(err => setInvoiceBooksError(getFriendlyErrorMessage(err)))
       .finally(() => setInvoiceBooksLoading(false));
+  };
+
+  useEffect(() => {
+    if (side !== 'sales' || mode !== 'create' || form.isAllowance) return;
+    loadInvoiceBooks();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [side, mode, form.isAllowance, form.invoicePeriod]);
+
+  // 當期沒有發票簿時可直接在此新增，沿用設定頁 InvoiceBookDialog 的表單與字軌檢查；
+  // 失敗時 throw 交給對話框顯示錯誤，成功後重新載入目前期間的發票簿清單並自動選取剛建立的那本
+  // （若使用者在對話框改選其他期間，新發票簿不在本期清單中，就不會自動選取）
+  const handleCreateInvoiceBook = async (book: { name: string; period: string; aphabeticLetter: string; startNum: string }) => {
+    const parsed = parseInvoicePeriodValue(book.period);
+    if (!parsed) return;
+    const created = await saveInvoiceBook({
+      name: book.name,
+      year: parsed.rocYear,
+      phase: parsed.phase,
+      aphabeticLetter: book.aphabeticLetter,
+      startNum: book.startNum,
+    });
+    loadInvoiceBooks(created?.invoiceBookId);
+  };
 
   // 跳號成功後重新載入發票簿清單，並將表單當前選取的發票簿號碼一併更新為新的 currentNum
   const reloadInvoiceBooksAfterPassNumber = () => {
@@ -547,14 +584,7 @@ export default function TransactionMetaCard({
                 value={form.invoiceBookUuid}
                 disabled={invoiceBooksLoading}
                 aiFilled={aiFields.has('invoiceBookUuid')}
-                onValueChange={v => {
-                  const book = invoiceBooks.find(b => b.invoiceBookId === v);
-                  onChange({
-                    invoiceBookUuid: v,
-                    invoiceBookPart: book ? book.part : null,
-                    ...(book ? { invoiceTrack: book.aphabeticLetter, invoiceSerial: book.currentNum } : {}),
-                  });
-                }}
+                onValueChange={v => selectInvoiceBook(v, invoiceBooks)}
               >
                 <option value="" disabled>
                   請選擇發票簿
@@ -582,7 +612,12 @@ export default function TransactionMetaCard({
           </div>
           {invoiceBooksError && <p className="mt-1.5 text-xs text-semantic-error">{invoiceBooksError}</p>}
           {!invoiceBooksLoading && !invoiceBooksError && invoiceBooks.length === 0 && (
-            <p className="mt-1.5 text-xs text-semantic-error">此發票期間尚無發票簿，請先至設定頁新增發票簿</p>
+            <p className="mt-1.5 text-xs text-semantic-error">
+              此發票期間尚無發票簿
+              <button type="button" onClick={() => setNewInvoiceBookOpen(true)} className="ml-2 font-semibold text-brand-blue hover:underline">
+                新增發票簿
+              </button>
+            </p>
           )}
         </Field>,
       ],
@@ -702,6 +737,13 @@ export default function TransactionMetaCard({
         accounts={bankAccounts}
       />
       <VendorDialog open={newVendorOpen} onClose={() => setNewVendorOpen(false)} onSubmit={handleCreateVendor} />
+      <InvoiceBookDialog
+        open={newInvoiceBookOpen}
+        onClose={() => setNewInvoiceBookOpen(false)}
+        onSubmit={handleCreateInvoiceBook}
+        periods={periods}
+        defaultPeriod={form.invoicePeriod}
+      />
       <PassNumberDialog
         open={passNumberOpen}
         onClose={() => setPassNumberOpen(false)}

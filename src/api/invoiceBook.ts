@@ -20,9 +20,9 @@ export function listInvoiceBooks(params: { year: number; phase: number }): Promi
   );
 }
 
-/** 新增發票本（POST /ael/invoiceBook）；uuid 由後端產生，回應 data 固定為 null */
-export function saveInvoiceBook(body: Omit<SaveInvoiceBookBody, 'companyUuid'>): Promise<null> {
-  return apiFetch<null>('/ael/invoiceBook', {
+/** 新增發票本（POST /ael/invoiceBook）；uuid 由後端產生，回應 data 帶回新發票本的 invoiceBookId（與列表的 invoiceBookId 同值） */
+export function saveInvoiceBook(body: Omit<SaveInvoiceBookBody, 'companyUuid'>): Promise<{ invoiceBookId: string }> {
+  return apiFetch<{ invoiceBookId: string }>('/ael/invoiceBook', {
     method: 'POST',
     body: JSON.stringify({ ...body, companyUuid: COMPANY_UUID }),
   });
