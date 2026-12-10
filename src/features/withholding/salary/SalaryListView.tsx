@@ -186,7 +186,7 @@ export default function SalaryListView() {
                         {buttonLabel}
                       </Button>
                     </Link>
-                    <Button size="sm" variant="ghost" icon={FileDown} disabled title="薪資條下載尚未串接後端 API">
+                    <Button size="sm" variant="ghost" icon={FileDown} comingSoon="薪資條下載尚未串接後端 API">
                       下載薪資條
                     </Button>
                     <Button size="sm" variant="danger" icon={Trash2} disabled={!hasData || isLocked || isBusy} onClick={() => setMonthToDelete(month)}>

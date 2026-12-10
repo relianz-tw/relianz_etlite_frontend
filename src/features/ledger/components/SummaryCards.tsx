@@ -22,6 +22,8 @@ interface SummaryCardsProps {
   channelUuid: string | null;
   onRangeSelect: (range: { from: string; to: string } | null) => void;
   onChannelSelect: (uuid: string | null) => void;
+  /** 變動時重抓卡片數字（列表作廢交易後使用） */
+  reloadKey?: number;
 }
 
 /**
@@ -30,9 +32,9 @@ interface SummaryCardsProps {
  * side + chartRange + ytdRange 變動，不吃列表子分頁／篩選；收款·付款狀況卡本身不可點擊篩選，
  * 不需要 onSubTabSelect。
  */
-export default function SummaryCards({ side, chartRange, ytdRange, selectedRange, channelUuid, onRangeSelect, onChannelSelect }: SummaryCardsProps) {
+export default function SummaryCards({ side, chartRange, ytdRange, selectedRange, channelUuid, onRangeSelect, onChannelSelect, reloadKey }: SummaryCardsProps) {
   const searchParams = useSearchParams();
-  const { dailyAmounts, shares, totals, ytdTotals, loading } = useLedgerSummary(side, chartRange, ytdRange);
+  const { dailyAmounts, shares, totals, ytdTotals, loading } = useLedgerSummary(side, chartRange, ytdRange, reloadKey);
   // rangeFrom/rangeTo 帶入目前卡片的 chartRange：chartRange 不一定存在於網址上（如點長條圖選取時
   // 會跳過同步，見 LedgerView 的 skipChartRangeSyncRef 註解），故詳情頁的區間須由此明確傳遞，不可依賴 URL 重新推導
   const detailQuery = new URLSearchParams({ side, rangeFrom: chartRange.from, rangeTo: chartRange.to });

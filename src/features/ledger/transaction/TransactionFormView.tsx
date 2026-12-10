@@ -22,6 +22,7 @@ import type {
   EntryDetailEntryDto,
   EntryDetailSettleEventDto,
 } from '@/api/types';
+import { deletePurchaseInvoice, voidSalesInvoice } from '@/api/vat';
 import { listVendors } from '@/api/vendors';
 import Button, { buttonClassName } from '@/components/ui/Button';
 import JournalCard from '@/components/ui/JournalCard';
@@ -240,6 +241,8 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
   // 折讓相關：是否為折讓單、（原單）已開立的折讓單清單、（折讓單）原單交易 uuid；
   // isAllowance／allowances／originLedgerUuid 為選填欄位，皆搭配 fallback 讀取（見 api/types.ts 註解）
   const [isAllowance, setIsAllowance] = useState(false);
+  // 發票 uuid：銷項作廢／進項刪除用；無對應發票憑證時為空字串（按鈕停用）
+  const [invoiceUuid, setInvoiceUuid] = useState('');
   const [allowances, setAllowances] = useState<EntryDetailAllowanceDto[]>([]);
   // invoice.ourInvoiceType（憑證種類代號，值域 1~7）：僅此範圍內才顯示「折讓紀錄」區塊
   const [ourInvoiceType, setOurInvoiceType] = useState<number | null>(null);
@@ -283,6 +286,7 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
         setIsAllowance(allowanceFlag);
         setAllowances(result.allowances ?? []);
         setOurInvoiceType(result.invoice?.ourInvoiceType ?? null);
+        setInvoiceUuid(result.invoice?.invoiceUuid ?? '');
         // 折讓單才查原單 uuid；非折讓單一律清空，避免殘留上一筆交易的原單卡片
         setOriginLedgerUuid(allowanceFlag ? result.originLedgerUuid ?? '' : '');
       })
@@ -423,8 +427,17 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
   const handleSideChange = (next: Side) =>
     router.push(appendReturnQuery(`/ledger/new?side=${next}${back ? `&back=${encodeURIComponent(back.href)}` : ''}`, returnQuery));
 
-  // 編輯畫面（更新/作廢/刪除）本次未串接後端，維持既有視覺模擬
+  // 編輯畫面「更新」尚未串接後端（按鈕為尚未開放狀態）；作廢／刪除已串接，成功後回列表
   const backToLedger = () => router.push(backHref);
+  // 銷項作廢、進項刪除：後端會把原單標為作廢並追加迴轉分錄，原單不再出現在帳簿列表，故成功後直接返回
+  const handleVoidOrDelete = async () => {
+    if (side === 'sales') {
+      await voidSalesInvoice(invoiceUuid);
+    } else {
+      await deletePurchaseInvoice(invoiceUuid);
+    }
+    backToLedger();
+  };
   const totalAmount = form.salesAmount + form.exemptSalesAmount + form.taxAmount;
 
   const handleCreate = async () => {
@@ -557,9 +570,9 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
                     setForm(savedForm);
                     setEditing(false);
                   }}
-                  onVoidOrDelete={side === 'sales' ? () => setVoidConfirmOpen(true) : backToLedger}
-                  onUpdate={backToLedger}
+                  onVoidOrDelete={() => setVoidConfirmOpen(true)}
                   voidLabel={side === 'sales' ? '作廢' : '刪除'}
+                  voidBlockReason={!invoiceUuid ? '此交易沒有發票憑證，無法作廢或刪除' : isAllowance ? '折讓單不支援作廢或刪除' : undefined}
                   aiPickedSubject={aiPickedSubject}
                   aiFields={aiFields}
                   issueDateError={issueDateIdentifyError}
@@ -615,13 +628,14 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
         )}
       </div>
 
-      {mode === 'edit' && side === 'sales' && (
+      {mode === 'edit' && (
         <VoidConfirmDialog
           open={voidConfirmOpen}
           onClose={() => setVoidConfirmOpen(false)}
-          onConfirm={backToLedger}
+          onConfirm={handleVoidOrDelete}
           transactionId={form.invoiceNumber}
           amount={totalAmount}
+          actionLabel={side === 'sales' ? '作廢' : '刪除'}
         />
       )}
 

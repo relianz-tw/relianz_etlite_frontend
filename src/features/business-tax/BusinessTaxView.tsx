@@ -257,7 +257,7 @@ export default function BusinessTaxView() {
           totalPages={totalPages}
           onPageChange={handlePageChange}
           rightSlot={
-            <Button variant="ghost" icon={Download} disabled title="後端尚未提供匯出總表資料，暫停用">
+            <Button variant="ghost" icon={Download} comingSoon="後端尚未提供匯出總表資料，暫停用">
               匯出總表
             </Button>
           }

@@ -2,6 +2,7 @@
 
 import { listChannelRules } from '@/api/channelRules';
 import { fetchPayables, fetchPayablesPaid, fetchReceivables, fetchReceivablesCollected } from '@/api/ledger';
+import { voidSalesInvoice } from '@/api/vat';
 import type { PayablesFilterBody, ReceivablesFilterBody } from '@/api/types';
 import Button from '@/components/ui/Button';
 import { formatRocDate, parseRocDate } from '@/components/ui/DatePicker';
@@ -10,6 +11,7 @@ import Pagination from '@/components/ui/Pagination';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import Select from '@/components/ui/Select';
 import TabBar from '@/components/ui/TabBar';
+import VoidConfirmDialog from './components/VoidConfirmDialog';
 import LedgerTaskPanel from '@/features/vat-reconcile/LedgerTaskPanel';
 import { getFriendlyErrorMessage } from '@/lib/errors';
 import { fmtCurrency, sortRows } from '@/lib/utils';
@@ -134,6 +136,9 @@ export default function LedgerView() {
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  // 作廢：voidTarget 為待確認的銷項列；作廢成功後遞增 reloadKey，重抓列表與頂部彙總卡
+  const [voidTarget, setVoidTarget] = useState<SalesRow | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   // 銷售管道名稱反查表：帳簿列表「銷售管道」欄位唯讀顯示用，一次載入不隨 side/分頁重抓
   const [channelNameByUuid, setChannelNameByUuid] = useState<Map<string, string>>(new Map());
@@ -207,7 +212,13 @@ export default function LedgerView() {
     return () => {
       cancelled = true;
     };
-  }, [filters]);
+  }, [filters, reloadKey]);
+
+  const handleVoidConfirm = async () => {
+    if (!voidTarget?.invoiceUuid) return;
+    await voidSalesInvoice(voidTarget.invoiceUuid);
+    setReloadKey(k => k + 1);
+  };
 
   // 桌機表頭三態循環：none → asc → desc → none；切換到不同欄位時重新從 asc 開始
   const handleSortToggle = (key: SortKey) => {
@@ -282,6 +293,7 @@ export default function LedgerView() {
             channelUuid={filters.channelUuid}
             onRangeSelect={handleTrendRangeSelect}
             onChannelSelect={handleChannelSelect}
+            reloadKey={reloadKey}
           />
         </div>
 
@@ -357,6 +369,7 @@ export default function LedgerView() {
               sort={filters.sort}
               onSortToggle={handleSortToggle}
               channelNameByUuid={channelNameByUuid}
+              onVoid={setVoidTarget}
             />
             <LedgerCards
               side="sales"
@@ -369,6 +382,7 @@ export default function LedgerView() {
               onSortFieldChange={handleSortFieldChange}
               onSortDirToggle={handleSortDirToggle}
               channelNameByUuid={channelNameByUuid}
+              onVoid={setVoidTarget}
             />
           </Fragment>
         ) : (
@@ -403,7 +417,7 @@ export default function LedgerView() {
           onPageChange={p => updateFilters({ page: p })}
           rightSlot={
             <>
-              <Button variant="ghost" icon={Download} onClick={() => setExportDialogOpen(true)}>
+              <Button variant="ghost" icon={Download} comingSoon="匯出總表尚未串接後端 API">
                 匯出總表
               </Button>
               <ExportRangeDialog
@@ -415,6 +429,13 @@ export default function LedgerView() {
           }
         />
       </div>
+      <VoidConfirmDialog
+        open={!!voidTarget}
+        onClose={() => setVoidTarget(null)}
+        onConfirm={handleVoidConfirm}
+        transactionId={voidTarget?.voucherNumber ?? voidTarget?.id ?? ''}
+        amount={voidTarget?.amount ?? 0}
+      />
     </div>
   );
 }

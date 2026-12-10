@@ -435,7 +435,7 @@ export default function PayrollFormView() {
             <Button size="sm" variant="outline" onClick={() => setAddDialogOpen(true)} disabled={isLocked}>
               新增薪資條欄位
             </Button>
-            <Button size="sm" variant="outline" icon={FileDown} disabled title="薪資條下載尚未串接後端 API">
+            <Button size="sm" variant="outline" icon={FileDown} comingSoon="薪資條下載尚未串接後端 API">
               下載薪資條
             </Button>
             <Button size="sm" onClick={handleSave} disabled={isLocked || saving}>

@@ -119,7 +119,7 @@ export default function InvoiceCards({
           </div>
           <MobileSortControl sort={sort} onFieldChange={onSortFieldChange} onDirToggle={onSortDirToggle} />
         </div>
-        <Button variant="warm" size="sm" icon={Download} disabled title="後端尚未提供匯出總表資料，暫停用">
+        <Button variant="warm" size="sm" icon={Download} comingSoon="後端尚未提供匯出總表資料，暫停用">
           匯出總表
         </Button>
       </div>

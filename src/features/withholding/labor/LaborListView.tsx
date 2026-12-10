@@ -137,7 +137,7 @@ export default function LaborListView() {
             </div>
           </div>
           <div className="flex gap-2">
-            <Button variant="outline" icon={Upload} disabled title="批次匯入尚未串接後端 API">
+            <Button variant="outline" icon={Upload} comingSoon="批次匯入尚未串接後端 API">
               批次匯入
             </Button>
             <Link href="/withholding/labor/create" className="inline-flex">

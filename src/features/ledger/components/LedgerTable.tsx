@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Fragment, useState } from 'react';
 import type { ReactNode } from 'react';
+import { salesVoidBlockReason } from '../data';
 import type { PurchaseRow, PurchaseSubTab, SalesRow, SalesSubTab, SortKey, SortState } from '../types';
 import { withReturnParam } from '../urlState';
 import LedgerAllowanceChildren from './LedgerAllowanceChildren';
@@ -22,7 +23,7 @@ type LedgerTableProps = {
   sort: SortState;
   onSortToggle: (key: SortKey) => void;
 } & (
-  | { side: 'sales'; subTab: SalesSubTab; rows: SalesRow[]; channelNameByUuid: Map<string, string> }
+  | { side: 'sales'; subTab: SalesSubTab; rows: SalesRow[]; channelNameByUuid: Map<string, string>; onVoid: (row: SalesRow) => void }
   | { side: 'purchase'; subTab: PurchaseSubTab; rows: PurchaseRow[] }
 );
 
@@ -195,7 +196,7 @@ function SelectionExportRow({
             <Button size="sm" variant="ghost" onClick={onClear}>
               取消選取
             </Button>
-            <Button size="sm" variant="warm" icon={Download} onClick={onExport}>
+            <Button size="sm" variant="warm" icon={Download} comingSoon="匯出所選尚未串接後端 API">
               匯出所選
             </Button>
           </div>
@@ -244,7 +245,7 @@ export default function LedgerTable(props: LedgerTableProps) {
   );
 
   if (props.side === 'sales') {
-    const { rows, pageAmount, totalAmount, totalCount, sort, onSortToggle, channelNameByUuid } = props;
+    const { rows, pageAmount, totalAmount, totalCount, sort, onSortToggle, channelNameByUuid, onVoid } = props;
     return (
       <>
       {exportDialog}
@@ -329,7 +330,15 @@ export default function LedgerTable(props: LedgerTableProps) {
                         已作廢
                       </Button>
                     ) : (
-                      <Button size="sm" variant="ghost" icon={CircleX} className="w-[84px]" disabled title="作廢功能尚未串接後端 API">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        icon={CircleX}
+                        className="w-[84px]"
+                        disabled={!!salesVoidBlockReason(row)}
+                        title={salesVoidBlockReason(row) ?? undefined}
+                        onClick={() => onVoid(row)}
+                      >
                         作廢
                       </Button>
                     )}

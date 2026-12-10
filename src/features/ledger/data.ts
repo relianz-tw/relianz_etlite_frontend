@@ -75,6 +75,7 @@ export async function mapReceivableItemsToRows(items: ReceivableListItemDto[]): 
       category: item.subjectName,
       paymentChannelUuid: item.paymentChannelUuid,
       voucherNumber: voucherNumberFromInvoice(item.invoice),
+      invoiceUuid: item.invoice?.uuid || undefined,
       voided: false,
       settledAmount: item.settledAmount,
       remainingAmount: item.remainingAmount,
@@ -83,4 +84,14 @@ export async function mapReceivableItemsToRows(items: ReceivableListItemDto[]): 
       allowanceCount: item.allowanceCount ?? 0,
     };
   });
+}
+
+/**
+ * 銷項列表「作廢」按鈕不可點的原因；可作廢時回傳 null。
+ * 折讓單、無發票憑證的交易後端不支援作廢，前端先擋避免送出必定失敗的請求。
+ */
+export function salesVoidBlockReason(row: SalesRow): string | null {
+  if (row.isAllowance) return '折讓單不支援作廢';
+  if (!row.invoiceUuid) return '此交易沒有發票憑證，無法作廢';
+  return null;
 }

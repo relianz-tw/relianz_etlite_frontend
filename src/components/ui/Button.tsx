@@ -12,6 +12,8 @@ interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'chi
   icon?: LucideIcon;
   iconPosition?: 'left' | 'right';
   children?: ReactNode;
+  /** 功能尚未開放（等待後端 API）時傳入提示文字：按鈕改虛線框、不可點，滑鼠停留顯示此文字（見 DESIGN.md「Coming Soon」） */
+  comingSoon?: string;
 }
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
@@ -31,6 +33,10 @@ const SIZE_CLASS: Record<ButtonSize, string> = {
 
 const ICON_SIZE: Record<ButtonSize, number> = { sm: 14, md: 16, lg: 18 };
 
+// 尚未開放：不論原 variant 一律中性虛線框；不吃 disabled 的 45% 透明度，靠虛線與一般 disabled 區分
+const COMING_SOON_CLASS =
+  'inline-flex items-center justify-center whitespace-nowrap rounded-md font-semibold outline-none cursor-not-allowed bg-white text-neutral-mid border border-dashed border-neutral-blue-gray';
+
 /** 產生與 Button 一致的樣式 class，供需要用其他元素（如 next/link 的 <Link>）呈現按鈕外觀的場景使用 */
 export function buttonClassName(variant: ButtonVariant = 'primary', size: ButtonSize = 'md', className = '') {
   return `inline-flex items-center justify-center whitespace-nowrap rounded-md font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-45 ${VARIANT_CLASS[variant]} ${SIZE_CLASS[size]} ${className}`;
@@ -44,8 +50,20 @@ export default function Button({
   disabled,
   className = '',
   children,
+  comingSoon,
   ...rest
 }: ButtonProps) {
+  // 尚未開放的按鈕不綁點擊事件，避免呼叫端遺留的 onClick 仍可經鍵盤或程式觸發
+  if (comingSoon) {
+    const { onClick: _onClick, title: _title, ...passthrough } = rest;
+    return (
+      <button disabled title={comingSoon} className={`${COMING_SOON_CLASS} ${SIZE_CLASS[size]} ${className}`} {...passthrough}>
+        {Icon && iconPosition === 'left' && <Icon size={ICON_SIZE[size]} />}
+        {children}
+        {Icon && iconPosition === 'right' && <Icon size={ICON_SIZE[size]} />}
+      </button>
+    );
+  }
   return (
     <button
       disabled={disabled}
