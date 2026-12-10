@@ -202,6 +202,10 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
   // 用遞增序號比對忽略過時的回應，比照 SubjectPicker.handleAiSubmit 的既有寫法
   const [identifying, setIdentifying] = useState(false);
   const [identifyError, setIdentifyError] = useState('');
+  // 辨識成功後於表單上方顯示 AI 辨識免責聲明（比照 cashflow）
+  const [identified, setIdentified] = useState(false);
+  // 辨識出的開立日期無效（缺值或未來日期）時的欄位錯誤；使用者手動選日期即清除
+  const [issueDateIdentifyError, setIssueDateIdentifyError] = useState('');
   const [aiPickedSubject, setAiPickedSubject] = useState(false);
   // 辨識帶入且使用者尚未修改的欄位名稱，供對應輸入框顯示綠框＋閃電提示；使用者透過 handleFieldChange
   // 編輯任一欄位時，就把該欄位從集合中移除，提示立即消失（見 DESIGN.md AI 填入欄位提示）
@@ -358,6 +362,7 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
   // 避免剛設定好的 aiFields 又被同一個 patch 立刻清掉
   const handleFieldChange = (patch: Partial<TransactionFormState>) => {
     const changedKeys = Object.keys(patch) as (keyof TransactionFormState)[];
+    if ('issueDate' in patch) setIssueDateIdentifyError('');
     setAiFields(prev => {
       if (!changedKeys.some(key => prev.has(key))) return prev;
       const next = new Set(prev);
@@ -375,6 +380,8 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
     const requestId = ++identifyRequestIdRef.current;
     setIdentifying(true);
     setIdentifyError('');
+    setIdentified(false);
+    setIssueDateIdentifyError('');
     // 銷項才需要撈發票簿清單比對字軌；發票簿載入失敗不擋辨識，退回空清單即可
     const invoiceBooksPromise =
       side === 'sales' && !form.isAllowance && form.invoicePeriod
@@ -396,7 +403,11 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
         const filledKeys = Object.keys(result.patch) as (keyof TransactionFormState)[];
         // 重新上傳一律以本次辨識結果重設提示範圍，而非疊加舊有欄位
         setAiFields(new Set(filledKeys));
-        handleChange(result.patch);
+        // 日期無效時清掉既有開立日期（避免殘留上一張憑證的日期），並在欄位下方提示手動選擇；
+        // 清除動作不算 AI 帶入，故不放進 result.patch / aiFields
+        if (result.dateUnrecognized) setIssueDateIdentifyError('因辨識不出正確的日期，請手動選擇');
+        handleChange(result.dateUnrecognized ? { ...result.patch, issueDate: undefined } : result.patch);
+        setIdentified(true);
       })
       .catch(err => {
         if (identifyRequestIdRef.current !== requestId) return;
@@ -524,25 +535,37 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
                   onReverse={handleReverseSettlement}
                 />
               )}
-              <TransactionMetaCard
-                side={side}
-                mode={mode}
-                form={form}
-                onChange={handleFieldChange}
-                readOnly={mode === 'edit' && !editing}
-                editing={editing}
-                onStartEdit={() => setEditing(true)}
-                onCancelEdit={() => {
-                  setForm(savedForm);
-                  setEditing(false);
-                }}
-                onVoidOrDelete={side === 'sales' ? () => setVoidConfirmOpen(true) : backToLedger}
-                onUpdate={backToLedger}
-                voidLabel={side === 'sales' ? '作廢' : '刪除'}
-                aiPickedSubject={aiPickedSubject}
-                aiFields={aiFields}
-                onBankAccountMissingChange={setBankAccountMissing}
-              />
+              {mode === 'create' && identified && (
+                <div className="flex items-start gap-2 rounded-md border border-brand-tan/40 bg-brand-tan/10 p-3 text-semantic-warm-dark">
+                  <TriangleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  <p className="text-[13px] leading-relaxed">
+                    下方憑證內容為 AI 光學字元辨識結果，EasyTax 不對於辨識內容準確性保證，請您務必自行確認內容。
+                  </p>
+                </div>
+              )}
+              {/* 辨識中鎖住表單，避免使用者剛填的值被稍後回來的辨識結果覆蓋 */}
+              <div className={identifying ? 'pointer-events-none opacity-50' : undefined} aria-busy={identifying}>
+                <TransactionMetaCard
+                  side={side}
+                  mode={mode}
+                  form={form}
+                  onChange={handleFieldChange}
+                  readOnly={mode === 'edit' && !editing}
+                  editing={editing}
+                  onStartEdit={() => setEditing(true)}
+                  onCancelEdit={() => {
+                    setForm(savedForm);
+                    setEditing(false);
+                  }}
+                  onVoidOrDelete={side === 'sales' ? () => setVoidConfirmOpen(true) : backToLedger}
+                  onUpdate={backToLedger}
+                  voidLabel={side === 'sales' ? '作廢' : '刪除'}
+                  aiPickedSubject={aiPickedSubject}
+                  aiFields={aiFields}
+                  issueDateError={issueDateIdentifyError}
+                  onBankAccountMissingChange={setBankAccountMissing}
+                />
+              </div>
               {mode === 'edit' && isAllowance && (
                 <TransactionOriginCard
                   side={side}

@@ -59,6 +59,8 @@ interface TransactionMetaCardProps {
   aiPickedSubject?: boolean;
   /** 憑證辨識自動帶入且使用者尚未修改的欄位名稱集合，對應欄位顯示綠框＋閃電提示（見 DESIGN.md AI 填入欄位提示） */
   aiFields?: ReadonlySet<keyof TransactionFormState>;
+  /** 開立日期欄位錯誤訊息（如憑證辨識出的日期無效），有值時日期框紅框並於下方顯示 */
+  issueDateError?: string;
   /** 標題列右側自訂內容，優先於「修改交易資訊」按鈕顯示；供純檢視情境（如營業稅中心憑證細節）
    *  改放「前往交易頁編輯」等導向連結使用 */
   headerAction?: ReactNode;
@@ -126,6 +128,7 @@ export default function TransactionMetaCard({
   voidLabel,
   aiPickedSubject = false,
   aiFields = EMPTY_AI_FIELDS,
+  issueDateError,
   headerAction,
   onBankAccountMissingChange,
 }: TransactionMetaCardProps) {
@@ -289,7 +292,14 @@ export default function TransactionMetaCard({
 
   const issueDateField = (
     <Field label="開立日期" required={isCreate}>
-      <DatePicker value={form.issueDate} onChange={d => onChange({ issueDate: d })} disabled={readOnly} aiFilled={aiFields.has('issueDate')} />
+      <DatePicker
+        value={form.issueDate}
+        onChange={d => onChange({ issueDate: d })}
+        disabled={readOnly}
+        aiFilled={aiFields.has('issueDate')}
+        error={!!issueDateError}
+      />
+      {issueDateError && <p className="mt-1 text-xs text-semantic-error">{issueDateError}</p>}
     </Field>
   );
 

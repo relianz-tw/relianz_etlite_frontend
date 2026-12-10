@@ -24,13 +24,19 @@ export interface ApplyIdentificationResult {
   patch: Partial<TransactionFormState>;
   /** 是否有依辨識結果自動選入費用類別／收入科目，供畫面顯示「AI 已為你選擇」提示 */
   aiPickedSubject: boolean;
+  /** 辨識出的開立日期無效（缺年/月/日或為未來日期），未寫入 patch，需請使用者手動選擇 */
+  dateUnrecognized: boolean;
 }
 
-/** 民國年月日 → Date；三個欄位缺一即視為無法解析 */
+/** 民國年月日 → Date；三個欄位缺一即視為無法解析。
+ *  憑證開立日期不可能晚於今天，辨識出未來日期多半是讀錯，比照 cashflow 一併視為無效 */
 function parseRocDate(dto: InvoiceIdentificationDto): Date | null {
   const { gui_date_year, gui_date_month, gui_date_day } = dto;
   if (!gui_date_year || !gui_date_month || !gui_date_day) return null;
-  return new Date(gui_date_year + 1911, gui_date_month - 1, gui_date_day);
+  const date = new Date(gui_date_year + 1911, gui_date_month - 1, gui_date_day);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return date > today ? null : date;
 }
 
 /** 依 gui_subject_candidates 由前到後找第一個在 subjects 清單中查得到的科目 */
@@ -121,5 +127,5 @@ export function applyIdentification(
     }
   }
 
-  return { patch, aiPickedSubject };
+  return { patch, aiPickedSubject, dateUnrecognized: !date };
 }
