@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
 export const metadata: Metadata = {
-  title: '各類扣繳 | Easytax Lite',
+  title: '各類扣繳 | EasyTax Lite',
 };
 
 export default function WithholdingOtherPage() {

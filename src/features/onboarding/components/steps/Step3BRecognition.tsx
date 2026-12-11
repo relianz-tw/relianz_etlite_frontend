@@ -364,7 +364,7 @@ export function Step3BRecognition() {
       return `這是一張進項${
         isInBill && inBillType !== '發票' ? inBillType : '發票'
       }`;
-    return '這有可能不是屬於你的發票喔！';
+    return '這可能不是您的發票喔！';
   })();
 
   // 交通票證：若選非 '0' 的交通工具，自動帶入賣家資訊
@@ -485,7 +485,7 @@ export function Step3BRecognition() {
 
         {loading && (
           <div className='flex items-center gap-2 text-sm text-neutral-dark/60'>
-            <Loader2 size={14} className='animate-spin' /> 分析中...
+            <Loader2 size={14} className='animate-spin' /> 分析中…
           </div>
         )}
 
@@ -923,7 +923,7 @@ export function Step3BRecognition() {
             onClick={() => dispatch({ type: 'NEXT_STEP' })}
             className={`${btnPrimaryDisableable} w-full`}
           >
-            {isInProgress ? '分析中，請稍候...' : '下一步'}
+            {isInProgress ? '分析中，請稍候…' : '下一步'}
           </button>
         </MobileFixedBottom>
       </div>

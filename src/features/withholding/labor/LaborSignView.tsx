@@ -188,7 +188,7 @@ export default function LaborSignView({ uuid, incomeCode }: LaborSignViewProps) 
               <Field label="工作類型">
                 <TextInput disabled value={serviceTypeLabel(record.serviceType)} />
               </Field>
-              <Field label="專案名稱 / 勞務內容">
+              <Field label="專案名稱／勞務內容">
                 <TextInput disabled value={record.serviceName} />
               </Field>
               <div className="grid grid-cols-1 gap-4 nav:grid-cols-2">

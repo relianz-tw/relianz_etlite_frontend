@@ -187,7 +187,7 @@ export default function BankAccountsView() {
                 <AccountSelector accounts={accounts} value={selectedAccount.bankAccountUuid} onChange={handleAccountChange} />
               </div>
               <div className="flex gap-2.5">
-                <Button variant="outline" icon={Download} comingSoon="下載交易紀錄尚未串接後端 API">
+                <Button variant="outline" icon={Download} comingSoon="下載交易紀錄功能尚未開放">
                   下載交易紀錄
                 </Button>
                 <Button variant="primary" icon={Plus} onClick={() => setAddOpen(true)}>

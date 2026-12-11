@@ -13,7 +13,7 @@ function buildCards(summary: VatPeriodSummaryDto | null) {
       label: '本期預估營業稅金額',
       value: fmtCurrency(summary?.businessTaxTotal ?? 0),
       valueClassName: 'text-semantic-error',
-      caption: '銷項稅額 − 進項稅額（後端計算）',
+      caption: '銷項稅額 − 進項稅額（系統計算）',
     },
   ];
 }

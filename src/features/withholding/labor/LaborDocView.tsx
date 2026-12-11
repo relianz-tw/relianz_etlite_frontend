@@ -85,7 +85,7 @@ export default function LaborDocView({ uuid, incomeCode }: LaborDocViewProps) {
             <br />
             勞務期間：{rocDate(record.year, record.month, record.day)}
             <br />
-            專案名稱勞務內容：{record.serviceName}
+            專案名稱／勞務內容：{record.serviceName}
           </div>
           <table className="w-full border-t-2 border-neutral-dark text-center">
             <thead>

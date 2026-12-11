@@ -22,8 +22,8 @@ export const SORT_KEY_TO_TYPE: Record<WithholdingSortKey, number> = {
 export const SORT_KEY_LABELS: Record<WithholdingSortKey, string> = {
   createTime: '新增日期',
   incomeDate: '所得日期',
-  withholdingRemitDate: '各類扣繳繳款日期',
-  nhiRemitDate: '二代健保繳款日期',
+  withholdingRemitDate: '各類扣繳繳費日期',
+  nhiRemitDate: '二代健保繳費日期',
   withholdingPaidStatus: '各類扣繳繳費狀態',
   nhiPaidStatus: '二代健保繳費狀態',
 };

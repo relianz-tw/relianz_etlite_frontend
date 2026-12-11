@@ -52,15 +52,15 @@ export const PURCHASE_TREND = generateDailyTrend(2, 14000000, 0.8, TREND_END_DAT
 export const REPORT_SUMMARY: ReportSummary = {
   period: '115 年 01 -02 月',
   sales: [
-    { label: '三聯式(電子及手開)', count: 18, untaxed: 620000000, tax: 31000000 },
-    { label: '二聯式(電子及手開)', count: 9, untaxed: 45000000, tax: 2250000 },
+    { label: '三聯式（電子及手開）', count: 18, untaxed: 620000000, tax: 31000000 },
+    { label: '二聯式（電子及手開）', count: 9, untaxed: 45000000, tax: 2250000 },
     { label: '銷項折讓', count: 2, untaxed: -1200000, tax: -60000 },
     { label: '銷項加總', count: 29, untaxed: 663800000, tax: 33190000 },
   ],
   purchase: [
-    { label: '統一發票(21)', count: 22, untaxed: 500000000, tax: 25000000 },
-    { label: '三聯式及電子發票(25)', count: 14, untaxed: 300000000, tax: 15000000 },
-    { label: '其他憑證(22)', count: 5, untaxed: 20000000, tax: 1000000 },
+    { label: '統一發票（21）', count: 22, untaxed: 500000000, tax: 25000000 },
+    { label: '三聯式及電子發票（25）', count: 14, untaxed: 300000000, tax: 15000000 },
+    { label: '其他憑證（22）', count: 5, untaxed: 20000000, tax: 1000000 },
     { label: '進項折讓', count: 1, untaxed: -800000, tax: -40000 },
     { label: '進項加總', count: 42, untaxed: 819200000, tax: 40960000 },
   ],

@@ -31,7 +31,7 @@ export default function ReconSettleResultModal({ open, side, groupLabel, result,
   const summaryRows: { label: string; value: string; wrap: 'nowrap' | 'break' }[] = [
     { label: side === 'receivable' ? '銷售管道' : '廠商', value: groupLabel, wrap: 'break' as const },
     { label: '沖帳總額', value: fmtMoved(result.appliedSettleAmount), wrap: 'nowrap' as const },
-    { label: '有沖帳筆數', value: `${result.allocations.length} 筆`, wrap: 'nowrap' as const },
+    { label: '沖帳筆數', value: `${result.allocations.length} 筆`, wrap: 'nowrap' as const },
     {
       label: result.paymentDate ? (side === 'receivable' ? '收款日' : '付款日') : '',
       value: result.paymentDate ? formatYyyymmddRoc(result.paymentDate) : '',

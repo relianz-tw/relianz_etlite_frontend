@@ -46,7 +46,7 @@ export default function BankAccountCard({
         <div className="grid grid-cols-1 gap-3 nav:grid-cols-2">
           <div>
             <div className="mb-1.5 flex flex-wrap items-center gap-2">
-              <label className="block text-sm font-semibold text-neutral-dark">帳戶暱名</label>
+              <label className="block text-sm font-semibold text-neutral-dark">帳戶暱稱</label>
               {!account.isActive && (
                 <Badge tone="neutral" variant="muted">
                   已停用

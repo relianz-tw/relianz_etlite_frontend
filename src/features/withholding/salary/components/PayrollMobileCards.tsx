@@ -29,11 +29,11 @@ const FIELD_LABELS: { key: keyof PayrollItem; label: string; deduction?: boolean
   { key: 'nonFixedSalary', label: '非固定薪資' },
   { key: 'overtimePay', label: '免稅加班費' },
   { key: 'mealAllowance', label: '免稅伙食費' },
-  { key: 'leaveDeduction', label: '請假/遲到/早退', deduction: true },
+  { key: 'leaveDeduction', label: '請假／遲到／早退', deduction: true },
   { key: 'selfPension', label: '勞退自提', deduction: true },
   { key: 'withholding', label: '薪資扣繳稅款', deduction: true },
-  { key: 'laborEmployeeAmount', label: '勞保費(員工)', deduction: true },
-  { key: 'nhiEmployeeAmount', label: '健保費(員工)', deduction: true },
+  { key: 'laborEmployeeAmount', label: '勞保費（員工）', deduction: true },
+  { key: 'nhiEmployeeAmount', label: '健保費（員工）', deduction: true },
   { key: 'secondHealthInsuranceFee', label: '二代健保', deduction: true },
 ];
 

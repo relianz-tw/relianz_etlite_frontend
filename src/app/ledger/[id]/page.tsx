@@ -4,7 +4,7 @@ import { parseReturnQueryParam } from '@/features/ledger/urlState';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: '交易細節 | Easytax Lite',
+  title: '交易細節 | EasyTax Lite',
 };
 
 export default function TransactionDetailPage({

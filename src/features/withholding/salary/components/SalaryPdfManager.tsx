@@ -217,8 +217,8 @@ export default function SalaryPdfManager({ year, month, items, readOnly }: Salar
             >
               {generatingWithholding ? '產生中，請稍候…' : '產生扣繳繳款書'}
             </Button>
-            <Button size="sm" variant="outline" comingSoon="繳款狀態登記尚未串接後端 API">
-              繳款狀態
+            <Button size="sm" variant="outline" comingSoon="繳費狀態登記功能尚未開放">
+              繳費狀態
             </Button>
           </div>
         </div>
@@ -239,10 +239,10 @@ export default function SalaryPdfManager({ year, month, items, readOnly }: Salar
             >
               {generatingNhi ? '產生中，請稍候…' : nhiDocs.length > 0 ? '重新產生二代健保繳款書' : '產生二代健保繳款書'}
             </Button>
-            <Button size="sm" variant="outline" comingSoon="繳款狀態登記尚未串接後端 API">
-              繳款狀態
+            <Button size="sm" variant="outline" comingSoon="繳費狀態登記功能尚未開放">
+              繳費狀態
             </Button>
-            <Button size="sm" variant="outline" comingSoon="申報登記尚未串接後端 API">
+            <Button size="sm" variant="outline" comingSoon="申報登記功能尚未開放">
               申報
             </Button>
           </div>

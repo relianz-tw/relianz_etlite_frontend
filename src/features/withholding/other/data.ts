@@ -15,14 +15,14 @@ export const CATEGORY_OPTIONS: { code: CategoryCode; label: string }[] = [
 
 /** 「新增扣繳資料」彈窗選項：執行業務／稿費合併為一顆按鈕，進表單後由「所得類別」欄位切換（比照原專案行為） */
 export const ADD_CATEGORY_OPTIONS: { code: CategoryCode; label: string }[] = [
-  { code: '51', label: '租金 (51)' },
-  { code: '9A', label: '執行業務 / 稿費 (9A / 9B)' },
-  { code: '53', label: '權利金 (53)' },
-  { code: '5B', label: '其他利息 (5B)' },
-  { code: '91', label: '中獎 (91)' },
-  { code: '93', label: '退職 (93)' },
-  { code: '97', label: '受贈 (97)' },
-  { code: '92', label: '其他所得 (92)' },
+  { code: '51', label: '租金（51）' },
+  { code: '9A', label: '執行業務／稿費（9A / 9B）' },
+  { code: '53', label: '權利金（53）' },
+  { code: '5B', label: '其他利息（5B）' },
+  { code: '91', label: '中獎（91）' },
+  { code: '93', label: '退職（93）' },
+  { code: '97', label: '受贈（97）' },
+  { code: '92', label: '其他所得（92）' },
 ];
 
 export function categoryLabel(code: CategoryCode): string {

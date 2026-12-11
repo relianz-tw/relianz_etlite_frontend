@@ -116,7 +116,7 @@ export default function VatInvoiceDetailView({ side, ledgerUuid, isVoid, returnQ
             <ChevronLeft size={16} />
             返回營業稅中心
           </Link>
-          <p className="text-sm text-neutral-mid">營業稅中心 / {SIDE_LABEL[side]}憑證細節</p>
+          <p className="text-sm text-neutral-mid">營業稅中心／{SIDE_LABEL[side]}憑證細節</p>
         </div>
 
         {detailLoading ? (

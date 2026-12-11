@@ -303,7 +303,7 @@ export default function PayrollFormView() {
   const missingFieldsNotice = useMemo(() => {
     if (missingFieldsByEmployee.size === 0) return '';
     const names = [...missingFieldsByEmployee.keys()].map(employeeId => items.find(i => i.employeeId === employeeId)?.name ?? `員工 #${employeeId}`);
-    return `部分薪資欄位後端未回傳，已以 0 顯示：${names.join('、')}`;
+    return `部分薪資欄位無資料，暫以 0 顯示：${names.join('、')}`;
   }, [missingFieldsByEmployee, items]);
 
   if (!hasValidPeriod) return null;
@@ -413,7 +413,7 @@ export default function PayrollFormView() {
           <Link href="/withholding/salary" className="flex h-9 w-9 items-center justify-center rounded-md text-neutral-mid hover:bg-surface-cream hover:text-neutral-dark">
             <ChevronLeft size={20} />
           </Link>
-          <h1 className="font-notoSerif text-xl font-semibold text-neutral-dark">開立/編輯薪資明細</h1>
+          <h1 className="font-notoSerif text-xl font-semibold text-neutral-dark">開立／編輯薪資明細</h1>
         </div>
 
         <LockedBanner className="mb-4" />
@@ -435,7 +435,7 @@ export default function PayrollFormView() {
             <Button size="sm" variant="outline" onClick={() => setAddDialogOpen(true)} disabled={isLocked}>
               新增薪資條欄位
             </Button>
-            <Button size="sm" variant="outline" icon={FileDown} comingSoon="薪資條下載尚未串接後端 API">
+            <Button size="sm" variant="outline" icon={FileDown} comingSoon="薪資條下載功能尚未開放">
               下載薪資條
             </Button>
             <Button size="sm" onClick={handleSave} disabled={isLocked || saving}>

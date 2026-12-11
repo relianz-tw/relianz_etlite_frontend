@@ -74,7 +74,7 @@ export default function JournalOverviewView() {
             </h1>
             <p className="mt-1 text-sm text-neutral-mid">所有交易的會計分錄，依傳票日期分組</p>
           </div>
-          <Button variant="ghost" icon={Download} comingSoon="後端尚未提供匯出分錄資料，暫停用">
+          <Button variant="ghost" icon={Download} comingSoon="匯出分錄功能尚未開放">
             匯出 CSV
           </Button>
         </div>

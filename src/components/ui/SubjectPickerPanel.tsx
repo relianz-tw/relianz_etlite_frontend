@@ -108,7 +108,7 @@ export default function SubjectPickerPanel({
       }`}
     >
       <Sparkles size={16} className="shrink-0 text-brand-tan-dark" />
-      <span className="flex-1">不確定用哪個科目？描述這筆交易，讓 AI 幫你選</span>
+      <span className="flex-1">不確定用哪個科目？描述這筆交易，讓 AI 幫您選</span>
       <ChevronRight size={16} className="ml-auto shrink-0" />
     </button>
   );
@@ -198,7 +198,7 @@ export default function SubjectPickerPanel({
             清單才能看到輸入框；pinnedAi 模式清單獨立捲動，不受 AI 展開狀態影響，維持顯示 */}
         {(pinnedAi || !aiOpen) && (
         <div className={fullScreen ? '' : 'py-1'}>
-          {loading && <p className="px-3 py-2 text-sm text-neutral-mid">載入中...</p>}
+          {loading && <p className="px-3 py-2 text-sm text-neutral-mid">載入中…</p>}
           {!loading && error && <p className="px-3 py-2 text-sm text-semantic-error">{error}</p>}
 
           {!loading && !error && (

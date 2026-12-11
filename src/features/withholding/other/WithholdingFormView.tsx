@@ -57,7 +57,7 @@ export default function WithholdingFormView({ recordId }: WithholdingFormViewPro
   }, [recordId, categoryCode, reloadKey]);
 
   if (recordId && loading) {
-    return <div className="flex min-h-screen items-center justify-center bg-surface-off-white text-sm text-neutral-mid">載入中...</div>;
+    return <div className="flex min-h-screen items-center justify-center bg-surface-off-white text-sm text-neutral-mid">載入中…</div>;
   }
   if (recordId && (error || !record)) {
     return <div className="flex min-h-screen items-center justify-center bg-surface-off-white text-sm text-neutral-mid">{error || '找不到此扣繳資料'}</div>;

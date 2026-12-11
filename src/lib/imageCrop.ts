@@ -40,7 +40,7 @@ export const INVOICE_TEMPLATES: InvoiceTemplate[] = [
   },
   {
     id: 'long-receipt',
-    label: '長收銀機',
+    label: '長收銀機發票',
     aspect: 45 / 190,
     spec: '4.5 × 19 cm',
     specDetail: '比例 4.5:19（寬：高）',

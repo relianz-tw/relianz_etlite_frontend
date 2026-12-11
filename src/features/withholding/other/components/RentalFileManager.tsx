@@ -78,7 +78,7 @@ export default function RentalFileManager({ withholdingSummaryUuid, files: initi
         <div className="flex flex-col gap-2 nav:flex-row nav:items-center">
           <TextInput placeholder="PDF 密碼（若無可留空）" value={password} onChange={e => setPassword(e.target.value)} />
           <label className="flex h-10 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-md border-2 border-dashed border-neutral-blue-gray/50 bg-white px-4 text-center text-xs text-neutral-mid hover:border-brand-blue nav:w-48">
-            {busy ? '上傳中...' : '點擊上傳附件'}
+            {busy ? '上傳中…' : '點擊上傳附件'}
             <input type="file" className="hidden" disabled={isLocked || busy} onChange={handleFileChange} />
           </label>
         </div>

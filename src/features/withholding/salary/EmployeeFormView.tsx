@@ -389,7 +389,7 @@ export default function EmployeeFormView({ employeeId }: EmployeeFormViewProps) 
 
           <SectionCard title="到職狀態">
             <div className="grid grid-cols-1 gap-4 nav:grid-cols-3">
-              <Field label="到職時間" required>
+              <Field label="就職日期" required>
                 <DatePicker value={toDate(form.onboardDate)} onChange={date => update('onboardDate', fromDate(date))} />
               </Field>
               <Field label="狀態" required>

@@ -411,7 +411,7 @@ Focus 樣式不變：仍套用一般 Focus border／shadow（#005FA2），聚焦
 `isManualAdjusted`、並決定表單是否預設收合），只是不畫出來。
 對應元件：`src/components/ui/TextInput.tsx`／`MoneyInput.tsx`／`Select.tsx`／`DatePicker.tsx`／
 `Textarea.tsx` 的 `aiFilled` prop；`SubjectPicker.tsx` 沿用既有 `pickedByAi` 狀態同步套用邊框樣式
-（見上方 Subject Picker 章節「AI 已為你選擇」）。
+（見上方 Subject Picker 章節「AI 已為您選擇」）。
 首個使用情境：`src/features/ledger/transaction/TransactionFormView.tsx` 上傳憑證照片後呼叫
 POST /ael/invoice/identification/one 自動帶入的表單欄位。
 
@@ -851,7 +851,7 @@ Flow Stepper 標示「跨頁面步驟」的整體進度，兩者用途不同、�
        清單以 flex-1 佔滿剩餘高度獨立捲動
   6. 空狀態（搜尋無結果）：置中圖示 + 標題「找不到「關鍵字」」+ 說明 + 主要按鈕「讓 AI 判斷」
   7. 底部 AI 入口列：bg-surface-warm、border-t border-brand-tan/30、py-3，
-     文字「不確定用哪個科目？描述這筆交易，讓 AI 幫你選」，點擊展開 AI 區塊
+     文字「不確定用哪個科目？描述這筆交易，讓 AI 幫您選」，點擊展開 AI 區塊
 
 AI 區塊（暖色面，展開於面板底部）：
   bg-surface-warm、border-t border-brand-tan/30、p-3
@@ -860,7 +860,7 @@ AI 區塊（暖色面，展開於面板底部）：
   loading 態（LoaderCircle 動畫 + 說明文字）、建議卡（最多 3 張，首選卡以
   border-[1.5px] border-brand-blue/40 做視覺區隔，不額外標示文字徽章）
   有建議結果或錯誤訊息時，畫面自動捲動至該區塊（scrollIntoView），避免使用者以為送出無反應
-  選定後於觸發器下方顯示「AI 已為你選擇」註記列（bg-surface-warm、text-xs）+ 「重新詢問」連結；
+  選定後於觸發器下方顯示「AI 已為您選擇」註記列（bg-surface-warm、text-xs）+ 「重新詢問」連結；
   手動從清單改選會清除此註記
 
 Dialog 內左滑面板（桌機，於 Modal 對話框內使用）：

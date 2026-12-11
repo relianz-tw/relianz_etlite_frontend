@@ -234,7 +234,7 @@ export default function LaborFormView() {
                   onChange={v => setIsUnionInsured(v === 'yes')}
                 />
               </Field>
-              <Field label="身分證字號 / 居留證號碼">
+              <Field label="身分證字號／居留證號碼">
                 <TextInput value={idNumber} onChange={e => setIdNumber(e.target.value.toUpperCase())} />
               </Field>
               <Field label="手機號碼" required className="nav:col-span-2">
@@ -265,11 +265,11 @@ export default function LaborFormView() {
                   ))}
                 </Select>
               </Field>
-              <Field label="專案名稱 / 勞務內容" required>
+              <Field label="專案名稱／勞務內容" required>
                 <TextInput value={serviceName} onChange={e => setServiceName(e.target.value)} />
               </Field>
               <div className="grid grid-cols-1 gap-4 nav:grid-cols-2">
-                <Field label="勞務提供日期" required helper="若勞務提供唯一段期間，請選擇勞務提供終止日期即可">
+                <Field label="勞務提供日期" required helper="若勞務提供為一段期間，請選擇勞務提供終止日期即可">
                   <DatePicker value={serviceDate} onChange={setServiceDate} />
                 </Field>
                 <Field label="付款日期" required>

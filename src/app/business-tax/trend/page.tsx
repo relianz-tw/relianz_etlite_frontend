@@ -2,7 +2,7 @@ import TrendDetailPageView from '@/features/business-tax/components/TrendDetailP
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: '銷項發票金額趨勢 | Easytax Lite',
+  title: '銷項發票金額趨勢 | EasyTax Lite',
 };
 
 export default function BusinessTaxTrendPage() {

@@ -85,7 +85,7 @@ const ALLOWANCE_OPTIONS = [
 
 // 新增進項「發票號碼」欄位依憑證種類顯示不同 label／helper，格式提示統一放 helper（收據不顯示此欄位，故無對應項目）
 const INVOICE_NUMBER_LABELS: Record<string, string> = {
-  [VOUCHER_TYPES[1]]: '高鐵 / 台鐵 / 國內班機票號',
+  [VOUCHER_TYPES[1]]: '高鐵／台鐵／國內班機票號',
   [VOUCHER_TYPES[2]]: '變動載具號碼',
   [VOUCHER_TYPES[3]]: '海關代徵營業稅繳納證號碼',
 };
@@ -816,7 +816,7 @@ export default function TransactionMetaCard({
 
         {/* 折讓與否僅新增時可選擇；編輯畫面改於上方發票號碼旁以唯讀標記呈現，不得再變更 */}
         {mode === 'create' && (
-          <Field label="是否為折讓？" helper="如要一部或全部退款/退貨請選是">
+          <Field label="是否為折讓？" helper="如需部分或全部退款／退貨，請選「是」">
             <SegmentedControl
               options={[...ALLOWANCE_OPTIONS]}
               value={form.isAllowance ? 'yes' : 'no'}

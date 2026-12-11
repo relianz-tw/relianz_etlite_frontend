@@ -15,7 +15,7 @@ export function guiTypeToVoucherType(guiType: number): string | null {
   if (guiType >= 1 && guiType <= 7) return VOUCHER_TYPES[0]; // 一般發票
   if (guiType === 8) return VOUCHER_TYPES[1]; // 交通通聯
   if (guiType === 9) return VOUCHER_TYPES[2]; // 水電瓦斯
-  if (guiType === 10) return VOUCHER_TYPES[4]; // 收據 (無稅額)（畫面無「其他」選項，對應到此）
+  if (guiType === 10) return VOUCHER_TYPES[4]; // 收據（無稅額）（畫面無「其他」選項，對應到此）
   if (guiType === 11) return VOUCHER_TYPES[3]; // 進口稅單
   return null;
 }

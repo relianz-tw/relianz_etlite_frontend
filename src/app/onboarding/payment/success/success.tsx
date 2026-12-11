@@ -125,7 +125,7 @@ export default function Success() {
   if (isLoading) {
     return (
       <div className='h-svh bg-surface-off-white flex items-center justify-center'>
-        <OnboardingLoader description='載入資料中...' />
+        <OnboardingLoader description='載入資料中…' />
       </div>
     );
   }

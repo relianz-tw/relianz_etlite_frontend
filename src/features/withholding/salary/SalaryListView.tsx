@@ -164,7 +164,7 @@ export default function SalaryListView() {
             // 近似值：後端未提供該月確切員工清單，以在職員工數 − 該月筆數估算尚未新增的人數
             const missingCount = Math.max(0, activeEmployees.length - count);
             const allFilled = hasData && missingCount === 0;
-            const buttonLabel = !hasData ? '新增薪資明細' : allFilled ? '編輯薪資明細' : '新增/編輯薪資明細';
+            const buttonLabel = !hasData ? '新增薪資明細' : allFilled ? '編輯薪資明細' : '新增／編輯薪資明細';
             const isBusy = busyMonth === month;
             const message = monthMessages[month];
 
@@ -186,7 +186,7 @@ export default function SalaryListView() {
                         {buttonLabel}
                       </Button>
                     </Link>
-                    <Button size="sm" variant="ghost" icon={FileDown} comingSoon="薪資條下載尚未串接後端 API">
+                    <Button size="sm" variant="ghost" icon={FileDown} comingSoon="薪資條下載功能尚未開放">
                       下載薪資條
                     </Button>
                     <Button size="sm" variant="danger" icon={Trash2} disabled={!hasData || isLocked || isBusy} onClick={() => setMonthToDelete(month)}>
@@ -235,7 +235,7 @@ export default function SalaryListView() {
                           <div className="mb-2 text-xs text-neutral-mid">
                             {burden
                               ? '單位必須要在當月月底前完成繳納'
-                              : '請依照您從健保局所收到的『薪資支付月份』【保險費計算表】下方所記載之【受僱者投保金額總額共】填寫。例：如一月薪資為二月五號支付，請使用二月健保局保險費計算表。'}
+                              : '請依照您從健保署所收到的『薪資支付月份』【保險費計算表】下方所記載之【受僱者投保金額總額共】填寫。例：如一月薪資為2 月 5 日支付，請使用 2 月健保署保險費計算表。'}
                           </div>
                         </div>
 

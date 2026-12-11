@@ -59,7 +59,7 @@ export default function InvoiceTable({
 }) {
   const counterpartyLabel = side === 'sales' ? '買受人' : '賣方';
   // 進項僅顯示可否扣抵；作廢狀態僅在銷項呈現（進項作廢不特別標示，避免刪除線卻無說明文字）
-  const statusLabel = side === 'sales' ? '折讓/作廢' : '可否扣抵';
+  const statusLabel = side === 'sales' ? '折讓／作廢' : '可否扣抵';
 
   return (
     <div className="hidden overflow-hidden rounded-md border border-neutral-blue-gray/30 bg-white nav:block">

@@ -45,10 +45,10 @@ export default function ImportInvoiceDialog({ open, onClose, periodLabel = DEFAU
 
           <p>請注意：以上資料根據目前的規定，可能需 48 小時至 7 日才會從開立方上傳至財政部電子發票平台。</p>
 
-          <p>您目前財政部電子發票平台所下載的資料，可能不會包括以上作廢銷項發票或是折讓單。</p>
+          <p>您目前從財政部電子發票平台下載的資料，可能不會包括以上作廢銷項發票或是折讓單。</p>
 
           <p className="font-semibold text-neutral-dark">
-            建議您務必自行保存作廢及折讓等相關證據。並自行檢查上傳至 Easy Tax 平台資料是否完整無誤。
+            建議您務必自行保存作廢及折讓等相關證明，並自行檢查上傳至 EasyTax 平台的資料是否完整無誤。
           </p>
 
           <p className="font-semibold text-semantic-error">提醒您：進項折讓單及銷項作廢發票必須當期申報，以免受罰。</p>

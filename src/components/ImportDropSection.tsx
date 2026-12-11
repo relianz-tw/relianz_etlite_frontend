@@ -37,7 +37,7 @@ export default function ImportDropSection({
   onConfirm,
   onFileSelect,
   onRemove,
-  disabledHint = '匯入功能尚未串接後端 API',
+  disabledHint = '匯入功能尚未開放',
   status = 'idle',
   errorMessage,
 }: ImportDropSectionProps) {

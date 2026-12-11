@@ -3,7 +3,7 @@ import { parseReturnQueryParam } from '@/features/bank-accounts/urlState';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: '交易明細 | Easytax Lite',
+  title: '交易明細 | EasyTax Lite',
 };
 
 export default function BankTransactionDetailPage({

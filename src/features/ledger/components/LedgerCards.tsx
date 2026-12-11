@@ -350,7 +350,7 @@ export default function LedgerCards(props: LedgerCardsProps) {
                 variant="warm"
                 size="sm"
                 icon={Download}
-                comingSoon="匯出所選尚未串接後端 API"
+                comingSoon="匯出所選功能尚未開放"
               >
                 匯出所選
               </Button>
@@ -373,7 +373,7 @@ export default function LedgerCards(props: LedgerCardsProps) {
               </div>
               <MobileSortControl sort={props.sort} onFieldChange={props.onSortFieldChange} onDirToggle={props.onSortDirToggle} />
             </div>
-            <Button variant="warm" size="sm" icon={Download} comingSoon="匯出總表尚未串接後端 API">
+            <Button variant="warm" size="sm" icon={Download} comingSoon="匯出總表功能尚未開放">
               匯出總表
             </Button>
           </>

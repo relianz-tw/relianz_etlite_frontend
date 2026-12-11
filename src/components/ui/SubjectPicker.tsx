@@ -64,7 +64,7 @@ interface SubjectPickerProps {
   /** 覆寫科目篩選，僅帶固定資產折舊與減損科目（如進項一般發票勾選「是否為固定資產」時）；
    * 未傳入時不加此篩選條件，維持 scope 對應的既有清單 */
   isFixedAssetDepreciationImpairment?: 0 | 1;
-  /** 外部（如憑證辨識）自動帶入 value 時傳入 true，讓元件顯示「AI 已為你選擇」提示；僅由 false→true 觸發一次，
+  /** 外部（如憑證辨識）自動帶入 value 時傳入 true，讓元件顯示「AI 已為您選擇」提示；僅由 false→true 觸發一次，
    * 使用者之後手動改選會透過既有的 commitSelection(fromAi=false) 自動熄滅，不受此 prop 影響 */
   aiPicked?: boolean;
   /** 桌機是否改用「Modal 對話框內左滑面板」取代 Popover（需在 Modal 內使用，透過 ModalSurfaceContext 取得掛載點）；
@@ -364,7 +364,7 @@ export default function SubjectPicker({
   }
 
   const triggerLabel = value ? (value.subjectCode ? `${value.subjectCode} ${value.name}` : value.name) : placeholder;
-  // 觸發器綠框＋閃電與下方「AI 已為你選擇」註記使用同一個判斷條件，手動改選後 pickedByAi 會由
+  // 觸發器綠框＋閃電與下方「AI 已為您選擇」註記使用同一個判斷條件，手動改選後 pickedByAi 會由
   // commitSelection(fromAi=false) 清為 false，兩處同步移除
   const showAiFilled = pickedByAi && !!value;
 
@@ -486,7 +486,7 @@ export default function SubjectPicker({
       {pickedByAi && value && (
         <div className="mt-1.5 flex items-center gap-1.5 rounded-sm bg-surface-warm px-2 py-1 text-xs text-semantic-warm-dark">
           <Sparkles size={12} className="shrink-0" />
-          <span>AI 已為你選擇</span>
+          <span>AI 已為您選擇</span>
           <button type="button" onClick={handleReopenAi} className="ml-auto text-brand-blue underline-offset-2 hover:underline">
             重新詢問
           </button>

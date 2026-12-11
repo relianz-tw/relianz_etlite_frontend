@@ -4,7 +4,7 @@ import { parseReturnQueryParam } from '@/features/business-tax/urlState';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: '憑證細節 | Easytax Lite',
+  title: '憑證細節 | EasyTax Lite',
 };
 
 /** 網址參數 void：列表連結帶入的作廢狀態，因 GET /ael/ledger/entries/detail 回應未提供此欄位（見

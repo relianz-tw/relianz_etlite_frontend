@@ -5,7 +5,7 @@ import { parseInvoicePeriodValue } from '@/lib/invoicePeriod';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: '新增交易 | Easytax Lite',
+  title: '新增交易 | EasyTax Lite',
 };
 
 const firstParam = (value?: string | string[]): string | undefined => (Array.isArray(value) ? value[0] : value);

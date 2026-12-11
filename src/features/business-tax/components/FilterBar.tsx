@@ -107,7 +107,7 @@ export default function FilterBar({ onOpenReport, query, onQueryChange, onSearch
           <Button variant="ghost" icon={advOpen ? ChevronUp : ChevronDown} iconPosition="right" onClick={() => setAdvOpen(o => !o)}>
             進階搜尋
           </Button>
-          <Button variant="warm" icon={Download} onClick={onOpenReport} comingSoon="後端尚未提供轉出申報檔資料，暫停用">
+          <Button variant="warm" icon={Download} onClick={onOpenReport} comingSoon="轉出申報檔功能尚未開放">
             轉出本期營業稅申報檔
           </Button>
         </div>
@@ -137,7 +137,7 @@ export default function FilterBar({ onOpenReport, query, onQueryChange, onSearch
           </Button>
         </div>
         {advOpen && AdvancedPanel}
-        <Button variant="warm" icon={Download} className="w-full" onClick={onOpenReport} comingSoon="後端尚未提供轉出申報檔資料，暫停用">
+        <Button variant="warm" icon={Download} className="w-full" onClick={onOpenReport} comingSoon="轉出申報檔功能尚未開放">
           轉出本期營業稅申報檔
         </Button>
       </div>

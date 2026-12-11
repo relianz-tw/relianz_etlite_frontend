@@ -72,7 +72,7 @@ interface TransactionFormViewProps {
 const SIDE_LABEL: Record<Side, string> = { sales: '銷項', purchase: '進項' };
 const IMPORT_VOUCHER_TYPE = VOUCHER_TYPES[3]; // 進口稅單
 
-const PERIOD_MISMATCH_ERROR = '發票開立日期沒有在發票期間內';
+const PERIOD_MISMATCH_ERROR = '發票開立日期不在發票期間內';
 
 /**
  * 新增銷項（非折讓）：開立日期須落在發票簿所屬發票期間（雙月）內，否則後端會擋下；
@@ -562,7 +562,7 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
     }
   };
 
-  const breadcrumb = mode === 'create' ? `帳簿 / 新增${SIDE_LABEL[side]}交易` : `帳簿 / ${SIDE_LABEL[side]}交易細節`;
+  const breadcrumb = mode === 'create' ? `帳簿／新增${SIDE_LABEL[side]}交易` : `帳簿／${SIDE_LABEL[side]}交易細節`;
 
   return (
     <div className="min-h-screen bg-surface-off-white">
@@ -634,7 +634,7 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
                 <div className="flex items-start gap-2 rounded-md border border-brand-tan/40 bg-brand-tan/10 p-3 text-semantic-warm-dark">
                   <TriangleAlert size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
                   <p className="text-[13px] leading-relaxed">
-                    下方憑證內容為 AI 光學字元辨識結果，EasyTax 不對於辨識內容準確性保證，請您務必自行確認內容。
+                    下方憑證內容為 AI 光學字元辨識結果，EasyTax 不保證辨識內容的準確性，請您務必自行確認內容。
                   </p>
                 </div>
               )}

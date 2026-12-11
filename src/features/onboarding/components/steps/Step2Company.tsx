@@ -85,7 +85,7 @@ export function Step2Company() {
         {/* 全站慣例用原生 img，不使用 next/image */}
         <img
           src='/etlite/promotional2.webp'
-          alt='Easytax 服務宣傳圖'
+          alt='EasyTax 服務宣傳圖'
           className='w-full h-80 object-cover object-center md:absolute md:inset-0 md:w-full md:h-full md:object-cover'
         />
         <div className='absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/30 to-transparent pointer-events-none' />

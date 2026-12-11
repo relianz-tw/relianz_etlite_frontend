@@ -30,11 +30,11 @@ export default function PaymentProofDialog({ open, onClose, title, onConfirm }: 
 
   const handleSubmit = () => {
     if (!date) {
-      setError('請選擇繳款日期');
+      setError('請選擇繳費日期');
       return;
     }
     if (!file) {
-      setError('請上傳繳款證明');
+      setError('請上傳繳費證明');
       return;
     }
     onConfirm(date, file);
@@ -47,11 +47,11 @@ export default function PaymentProofDialog({ open, onClose, title, onConfirm }: 
     <Modal open onClose={onClose} title={title} widthClassName="max-w-[440px]">
       <div className="flex flex-col gap-4">
         <div>
-          <Label required>繳款日期</Label>
-          <DatePicker value={date} onChange={setDate} placeholder="選擇繳款日期" />
+          <Label required>繳費日期</Label>
+          <DatePicker value={date} onChange={setDate} placeholder="選擇繳費日期" />
         </div>
         <div>
-          <Label required>上傳繳款證明</Label>
+          <Label required>上傳繳費證明</Label>
           <label className="flex h-28 cursor-pointer flex-col items-center justify-center gap-1.5 rounded-md border-2 border-dashed border-neutral-blue-gray/50 bg-white text-center hover:border-brand-blue">
             <Upload size={20} className="text-neutral-mid" />
             <span className="text-xs text-neutral-mid">{file?.name || '點擊上傳檔案（PDF、JPG、PNG）'}</span>
@@ -64,7 +64,7 @@ export default function PaymentProofDialog({ open, onClose, title, onConfirm }: 
         <Button variant="outline" onClick={onClose}>
           取消
         </Button>
-        <Button onClick={handleSubmit}>確認已繳款</Button>
+        <Button onClick={handleSubmit}>確認已繳費</Button>
       </div>
     </Modal>
   );

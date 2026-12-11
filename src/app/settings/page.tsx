@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
 export const metadata: Metadata = {
-  title: '設定 | Easytax Lite',
+  title: '設定 | EasyTax Lite',
 };
 
 // SettingsView 內部使用 useSearchParams 讀取 ?tab= 分頁狀態，App Router 要求外層需有 Suspense 邊界，

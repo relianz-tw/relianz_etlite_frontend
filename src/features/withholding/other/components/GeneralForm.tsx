@@ -164,7 +164,7 @@ function GeneralFormFields({ categoryCode: initialCategoryCode, allowCategoryTog
       <fieldset disabled={disabled} className="flex flex-col gap-5">
         <SectionCard title="基本資訊" icon={User}>
           <div className="grid grid-cols-1 gap-4 nav:grid-cols-2">
-            <Field label="所得人身份" required className="nav:col-span-2">
+            <Field label="所得人身分" required className="nav:col-span-2">
               <SegmentedControl options={earnerOptions} value={earnerType} onChange={setEarnerType} fit />
             </Field>
             <Field label="給付日期" required>
@@ -324,7 +324,7 @@ function GeneralFormFields({ categoryCode: initialCategoryCode, allowCategoryTog
             </SectionCard>
 
             <SectionCard title="備註" icon={MessageSquare}>
-              <Textarea value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="輸入備註說明..." />
+              <Textarea value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="輸入備註說明…" />
             </SectionCard>
           </>
         )}
@@ -430,7 +430,7 @@ export default function GeneralForm({ recordId, categoryCode, record, onReload, 
     }
   };
 
-  const title = isEdit ? `${categoryLabel(categoryCode)}扣繳詳細` : `新增${categoryLabel(categoryCode)}扣繳資料`;
+  const title = isEdit ? `${categoryLabel(categoryCode)}扣繳詳情` : `新增${categoryLabel(categoryCode)}扣繳資料`;
 
   return (
     <div className="min-h-screen bg-surface-off-white">

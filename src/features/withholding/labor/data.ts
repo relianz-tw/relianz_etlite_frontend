@@ -2,16 +2,16 @@ import type { LabourFormDto } from '@/api/types';
 import type { LaborNationalityCode, LaborRecord, LaborServiceType } from './types';
 
 export const SERVICE_TYPE_OPTIONS: { value: LaborServiceType; label: string; hint: string }[] = [
-  { value: '50', label: '兼職 / 臨時人員 (50)', hint: '例：一般約聘員工或臨時人員，固定薪資員工無需填寫勞報單' },
-  { value: '9A', label: '專業服務 (9A)', hint: '例：建築師、律師、代書、專利代理人、會計師、土木技師、工匠等專業人士服務' },
-  { value: '9B', label: '稿費 (9B)', hint: '例：演講講師稿費、版稅、樂譜、作曲、編劇、漫畫' },
+  { value: '50', label: '兼職／臨時人員（50）', hint: '例：一般約聘員工或臨時人員，固定薪資員工無需填寫勞報單' },
+  { value: '9A', label: '專業服務（9A）', hint: '例：建築師、律師、代書、專利代理人、會計師、土木技師、工匠等專業人士服務' },
+  { value: '9B', label: '稿費（9B）', hint: '例：演講講師稿費、版稅、樂譜、作曲、編劇、漫畫' },
 ];
 
 /** 國籍代碼下拉選項；value 直接對應 POST /ael/labour 的 nationality（0｜1｜2） */
 export const NATIONALITY_OPTIONS: { value: LaborNationalityCode; label: string }[] = [
   { value: 0, label: '本國籍' },
-  { value: 1, label: '外國籍 (在台滿 183 天)' },
-  { value: 2, label: '外國籍 (在台未滿 183 天)' },
+  { value: 1, label: '外國籍（在台滿 183 天）' },
+  { value: 2, label: '外國籍（在台未滿 183 天）' },
 ];
 
 /**

@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
 export const metadata: Metadata = {
-  title: '薪資明細 | Easytax Lite',
+  title: '薪資明細 | EasyTax Lite',
 };
 
 export default function SalaryPage() {

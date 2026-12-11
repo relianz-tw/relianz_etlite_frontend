@@ -22,8 +22,8 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: 'Easytax Lite',
-  description: 'Easytax Lite',
+  title: 'EasyTax Lite',
+  description: 'EasyTax Lite',
   icons: {
     icon: [
       { url: '/favicon/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
