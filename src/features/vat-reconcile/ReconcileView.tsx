@@ -319,16 +319,16 @@ function TaskItem({ task, onCreateBook, onImportInvoice, onAddTransaction, onVie
     return (
       <li className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg bg-surface-off-white/60 px-4 py-3 nav:px-5">
         <CircleCheck size={28} className="shrink-0 text-semantic-success" />
-        <span className="text-[15px] font-semibold text-neutral-mid">{task.title}</span>
+        <span className="flex-1 text-[15px] font-semibold text-neutral-mid">{task.title}</span>
+        {/* 一期可能有多本發票簿（多組字軌），已建立過仍要能再新增 */}
+        {task.kind === 'invoiceBook' && (
+          <Button variant="outline" icon={BookPlus} onClick={onCreateBook} className="w-full nav:w-auto">
+            新增發票簿
+          </Button>
+        )}
       </li>
     );
   }
-
-  const viewCompareButton = (
-    <Button variant="outline" icon={Table} onClick={onViewCompare} className="w-full nav:w-auto">
-      查看比對表
-    </Button>
-  );
 
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-3 rounded-lg bg-surface-off-white px-4 py-4 nav:px-5">
@@ -349,18 +349,17 @@ function TaskItem({ task, onCreateBook, onImportInvoice, onAddTransaction, onVie
           </Button>
         </div>
       )}
-      {task.kind === 'mismatch' && (
-        <div className="flex w-full flex-col gap-2 nav:w-auto nav:flex-row">
-          {/* 帳簿少於申報書才需要補交易；多於申報書多半是重複登錄或期別錯置，直接看比對表 */}
-          {task.direction === 'short' && task.side && (
-            <Button variant="outline" icon={Plus} onClick={() => onAddTransaction(task.side as 'out' | 'in')} className="w-full nav:w-auto">
-              新增交易
-            </Button>
-          )}
-          {viewCompareButton}
-        </div>
+      {/* 不論差額方向都直接開新增交易彈窗，期別與銷項／進項由任務帶入；差在哪交給下方比對表 */}
+      {task.kind === 'mismatch' && task.side && (
+        <Button variant="outline" icon={Plus} onClick={() => onAddTransaction(task.side as 'out' | 'in')} className="w-full nav:w-auto">
+          新增憑證
+        </Button>
       )}
-      {task.kind === 'review' && viewCompareButton}
+      {task.kind === 'review' && (
+        <Button variant="outline" icon={Table} onClick={onViewCompare} className="w-full nav:w-auto">
+          查看比對表
+        </Button>
+      )}
     </li>
   );
 }
