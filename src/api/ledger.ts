@@ -13,6 +13,7 @@ import type {
   EntryDetailResult,
   InvoiceOriginResult,
   JournalCenterResult,
+  LedgerEntryRevision,
   ManualSettleResult,
   PayablesFilterBody,
   PayablesFilterResult,
@@ -36,6 +37,8 @@ import type {
   SettleReceivableSummaryResult,
   UpdateEntrySummaryBody,
   UpdateEntrySummaryResult,
+  UpdateTradeBody,
+  UpdateTradeResult,
 } from './types';
 
 export function createPayable(body: Omit<CreatePayableBody, 'companyUuid'>): Promise<unknown> {
@@ -50,6 +53,29 @@ export function createReceivable(body: Omit<CreateReceivableBody, 'companyUuid'>
     method: 'POST',
     body: JSON.stringify({ ...body, companyUuid: COMPANY_UUID }),
   });
+}
+
+/** 修改銷項交易（PATCH /ael/ledger/receivables）；只需帶有變更的欄位 */
+export function updateReceivable(body: Omit<UpdateTradeBody, 'companyUuid'>): Promise<UpdateTradeResult> {
+  return apiFetch<UpdateTradeResult>('/ael/ledger/receivables', {
+    method: 'PATCH',
+    body: JSON.stringify({ companyUuid: COMPANY_UUID, ...body }),
+  });
+}
+
+/** 修改進項交易（PATCH /ael/ledger/payables）；只需帶有變更的欄位 */
+export function updatePayable(body: Omit<UpdateTradeBody, 'companyUuid'>): Promise<UpdateTradeResult> {
+  return apiFetch<UpdateTradeResult>('/ael/ledger/payables', {
+    method: 'PATCH',
+    body: JSON.stringify({ companyUuid: COMPANY_UUID, ...body }),
+  });
+}
+
+/** 查交易修改紀錄（GET /ael/ledger/entries/revisions），由新到舊；未修改過為空陣列 */
+export function fetchEntryRevisions(params: { ledgerEntryUuid: string }): Promise<LedgerEntryRevision[]> {
+  return apiFetch<LedgerEntryRevision[]>(
+    `/ael/ledger/entries/revisions${buildQuery({ companyUuid: COMPANY_UUID, ledgerEntryUuid: params.ledgerEntryUuid })}`,
+  );
 }
 
 /** 建立進折交易紀錄 */

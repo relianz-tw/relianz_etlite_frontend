@@ -3106,3 +3106,67 @@ export interface UpdateNhiDeclareFlagBody {
   status: boolean;
   uuid: string;
 }
+
+/**
+ * PATCH /ael/ledger/{receivables,payables} 請求 body（修改交易）。
+ * 除必填的 companyUuid／ledgerEntryUuid 外，沒傳的欄位後端不改；字串要清空需傳 ""。
+ * 銷項的發票號碼／字軌／發票本／憑證種類不可改，故不列入。
+ */
+export interface UpdateTradeBody {
+  companyUuid: string;
+  ledgerEntryUuid: string;
+  /** 交易日期 YYYYMMDD；已沖帳不可改 */
+  datetime?: string;
+  /** 發票日期 YYYYMMDD；已沖帳不可改 */
+  invoiceDate?: string;
+  /** 金額四欄須一起送，總額＝未稅＋稅額＋免稅；已沖帳、有折讓不可改 */
+  totalAmount?: number;
+  netAmount?: number;
+  taxAmount?: number;
+  taxFreeAmount?: number;
+  officialAccountingSubjectId?: number;
+  /** 子科目；傳 "" 清除子科目 */
+  companyAccountingSubjectUuid?: string;
+  counterpartyName?: string;
+  /** 0 廠商（B2B）／1 個人（B2C） */
+  counterpartyType?: number;
+  counterpartyTaxId?: string;
+  /** 銷售管道（僅銷項）；已沖帳不可改 */
+  paymentChannelUuid?: string;
+  /** 發票備註（新增交易時表單「備註」即送此欄） */
+  remark?: string;
+  summary?: string;
+}
+
+/** 修改交易的單一欄位異動 */
+export interface TradeFieldChange {
+  /** 欄位中文名稱，可直接顯示 */
+  columnLabel: string;
+  /** API 參數名 */
+  column: string;
+  /** 修改前／後的值（字串；金額不帶小數點，布林為 true／false） */
+  oldValue: string;
+  newValue: string;
+}
+
+/** PATCH /ael/ledger/{receivables,payables} 回應 data */
+export interface UpdateTradeResult {
+  ledgerEntryUuid: string;
+  /** 第幾次修改；沒有任何變更時為 null */
+  revisionNo: number | null;
+  /** 金額或科目變動時後端迴轉原分錄並重新過帳 */
+  reposted: boolean;
+  changedFields: TradeFieldChange[];
+}
+
+/** GET /ael/ledger/entries/revisions 回應 data 的單筆（由新到舊） */
+export interface LedgerEntryRevision {
+  revisionNo: number;
+  reposted: boolean;
+  editReason: string | null;
+  /** 修改人；後端尚無登入驗證，目前一律為 null */
+  updatedBy: string | null;
+  /** ISO 8601 時間字串 */
+  createdAt: string;
+  fields: TradeFieldChange[];
+}
