@@ -32,7 +32,7 @@ import Button, { buttonClassName } from '@/components/ui/Button';
 import JournalCard from '@/components/ui/JournalCard';
 import SegmentedControl from '@/components/ui/SegmentedControl';
 import { getFriendlyErrorMessage } from '@/lib/errors';
-import { parseInvoicePeriodValue } from '@/lib/invoicePeriod';
+import { parseInvoicePeriodValue, phaseToDateRange } from '@/lib/invoicePeriod';
 import { ChevronLeft, TriangleAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -72,6 +72,21 @@ interface TransactionFormViewProps {
 const SIDE_LABEL: Record<Side, string> = { sales: '銷項', purchase: '進項' };
 const IMPORT_VOUCHER_TYPE = VOUCHER_TYPES[3]; // 進口稅單
 
+const PERIOD_MISMATCH_ERROR = '請確認發票開立日期以及發票本日期是否對應！';
+
+/**
+ * 新增銷項（非折讓）：開立日期須落在發票簿所屬發票期間（雙月）內，否則後端會擋下同一句訊息；
+ * 前端在選好開立日期時就先比對，不必等送出。未選日期或期間無法解析時不判斷
+ */
+function getPeriodMismatchError(side: Side, form: TransactionFormState): string | null {
+  if (side !== 'sales' || form.isAllowance || !form.issueDate) return null;
+  const parsed = parseInvoicePeriodValue(form.invoicePeriod);
+  if (!parsed) return null;
+  const [start, end] = phaseToDateRange(parsed.rocYear, parsed.phase);
+  const day = new Date(form.issueDate.getFullYear(), form.issueDate.getMonth(), form.issueDate.getDate());
+  return day < start || day > end ? PERIOD_MISMATCH_ERROR : null;
+}
+
 /** 送出前檢查必填欄位，回傳第一個錯誤訊息；全部通過回傳 null */
 function validateForm(side: Side, form: TransactionFormState): string | null {
   // 折讓單欄位大幅收斂，驗證邏輯與一般交易分開處理
@@ -106,7 +121,7 @@ function validateForm(side: Side, form: TransactionFormState): string | null {
   } else if (!form.invoiceBookUuid) {
     return '請選擇發票簿';
   }
-  return null;
+  return getPeriodMismatchError(side, form);
 }
 
 /** 折讓單建立（POST /ael/ledger/{payables,receivables}/allowance）body 組裝；銷折/進折欄位完全相同 */
@@ -222,6 +237,7 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
   // 新增銷項時公司尚無啟用中銀行帳戶（由 TransactionMetaCard 回報），此時無法建立「其他」管道，需阻擋送出
   const [bankAccountMissing, setBankAccountMissing] = useState(false);
   const blockedByNoBankAccount = mode === 'create' && side === 'sales' && !form.isAllowance && bankAccountMissing;
+  const periodMismatchError = mode === 'create' ? getPeriodMismatchError(side, form) : null;
 
   // 編輯畫面掛載時向 GET /ael/ledger/entries/detail 取得真實資料；新增畫面不需要，維持 EMPTY_TRANSACTION_FORM
   const [detailLoading, setDetailLoading] = useState(mode === 'edit');
@@ -681,7 +697,10 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
                 />
               )}
 
-              {mode === 'create' && submitError && <p className="text-sm text-semantic-error">{submitError}</p>}
+              {/* 開立日期與發票期間不符時即時顯示，優先於送出錯誤 */}
+              {mode === 'create' && (periodMismatchError || submitError) && (
+                <p className="text-right text-sm text-semantic-error">{periodMismatchError || submitError}</p>
+              )}
 
               {mode === 'create' && (
                 <div className="sticky bottom-0 -mx-4 flex justify-end gap-3 border-t border-neutral-blue-gray/20 bg-surface-off-white px-4 py-4 nav:static nav:mx-0 nav:border-0 nav:bg-transparent nav:px-0 nav:py-0">
