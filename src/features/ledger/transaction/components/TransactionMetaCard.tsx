@@ -238,6 +238,8 @@ export default function TransactionMetaCard({
   };
 
   // 載入目前發票期間的發票簿；帶入 selectId 時，若清單中有該本就順便選取（新增發票簿後使用）
+  // 未指定時，若目前選取的發票簿不在本期清單（尚未選或換期後殘留舊期），預設選第一本；
+  // 仍在清單中則保留（AI 辨識帶入或使用者手選）
   const loadInvoiceBooks = (selectId?: string) => {
     const parsed = parseInvoicePeriodValue(form.invoicePeriod);
     if (!parsed) return;
@@ -245,8 +247,13 @@ export default function TransactionMetaCard({
     setInvoiceBooksError('');
     listInvoiceBooks({ year: parsed.rocYear, phase: parsed.phase })
       .then(result => {
-        setInvoiceBooks(result.invoiceBook);
-        if (selectId && result.invoiceBook.some(b => b.invoiceBookId === selectId)) selectInvoiceBook(selectId, result.invoiceBook);
+        const books = result.invoiceBook;
+        setInvoiceBooks(books);
+        if (selectId && books.some(b => b.invoiceBookId === selectId)) {
+          selectInvoiceBook(selectId, books);
+        } else if (books.length > 0 && !books.some(b => b.invoiceBookId === form.invoiceBookUuid)) {
+          selectInvoiceBook(books[0].invoiceBookId, books);
+        }
       })
       .catch(err => setInvoiceBooksError(getFriendlyErrorMessage(err)))
       .finally(() => setInvoiceBooksLoading(false));
@@ -540,6 +547,20 @@ export default function TransactionMetaCard({
 
   // 新增折讓單：欄位大幅收斂，僅保留 API 需要的憑證號碼（查原單）／開立日期／科目／金額／備註
   const isAllowanceCreate = isCreate && form.isAllowance;
+  // 新增銷項（非折讓）：標籤／專案改放在備註下方
+  const isSalesCreate = isCreate && side === 'sales' && !form.isAllowance;
+
+  const noteField = (
+    <Field label="備註">
+      <Textarea
+        value={form.note}
+        onChange={e => onChange({ note: e.target.value })}
+        placeholder="備註（選填）"
+        disabled={readOnly}
+        aiFilled={aiFields.has('note')}
+      />
+    </Field>
+  );
 
   const allowanceOriginField = (
     <AllowanceOriginField
@@ -635,8 +656,8 @@ export default function TransactionMetaCard({
       ...(isTriplicateInvoiceBook ? [[buyerTaxIdField, buyerNameField] as [ReactNode, ReactNode?]] : []),
       // 收款日期欄位暫時隱藏（需求方要求），僅保留開立日期
       [issueDateField],
-      [channelField, tagField],
-      [projectField],
+      // 標籤／專案移至表單最下方備註之後（見下方 isSalesCreate 區塊）
+      [channelField],
     ];
   } else if (mode === 'create' && side === 'purchase') {
     rows = [
@@ -886,16 +907,17 @@ export default function TransactionMetaCard({
             </Field>
           )}
 
-          <Field label="備註">
-            <Textarea
-              value={form.note}
-              onChange={e => onChange({ note: e.target.value })}
-              placeholder="備註（選填）"
-              disabled={readOnly}
-              aiFilled={aiFields.has('note')}
-            />
-          </Field>
+          {!isSalesCreate && noteField}
         </div>
+
+        {/* 新增銷項：備註獨立成一區（上方分隔線），標籤／專案接在備註之後 */}
+        {isSalesCreate && (
+          <div className="flex flex-col gap-4 border-t border-neutral-blue-gray/20 pt-4">
+            {noteField}
+            {tagField}
+            {projectField}
+          </div>
+        )}
 
         {mode === 'edit' && editing && (
           <div className="flex flex-col gap-3 border-t border-neutral-blue-gray/20 pt-4">
