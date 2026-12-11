@@ -72,10 +72,10 @@ interface TransactionFormViewProps {
 const SIDE_LABEL: Record<Side, string> = { sales: '銷項', purchase: '進項' };
 const IMPORT_VOUCHER_TYPE = VOUCHER_TYPES[3]; // 進口稅單
 
-const PERIOD_MISMATCH_ERROR = '請確認發票開立日期以及發票本日期是否對應！';
+const PERIOD_MISMATCH_ERROR = '發票開立日期沒有在發票期間內';
 
 /**
- * 新增銷項（非折讓）：開立日期須落在發票簿所屬發票期間（雙月）內，否則後端會擋下同一句訊息；
+ * 新增銷項（非折讓）：開立日期須落在發票簿所屬發票期間（雙月）內，否則後端會擋下；
  * 前端在選好開立日期時就先比對，不必等送出。未選日期或期間無法解析時不判斷
  */
 function getPeriodMismatchError(side: Side, form: TransactionFormState): string | null {
@@ -121,7 +121,7 @@ function validateForm(side: Side, form: TransactionFormState): string | null {
   } else if (!form.invoiceBookUuid) {
     return '請選擇發票簿';
   }
-  return getPeriodMismatchError(side, form);
+  return null;
 }
 
 /** 折讓單建立（POST /ael/ledger/{payables,receivables}/allowance）body 組裝；銷折/進折欄位完全相同 */
@@ -521,6 +521,8 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
   };
 
   const handleCreate = async () => {
+    // 開立日期不在發票期間內：錯誤已即時顯示於開立日期下方，這裡只擋送出
+    if (periodMismatchError) return;
     const error = validateForm(side, form);
     if (error) {
       setSubmitError(error);
@@ -662,7 +664,7 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
                   voidBlockReason={!invoiceUuid ? '此交易沒有發票憑證，無法作廢或刪除' : isAllowance ? '折讓單不支援作廢或刪除' : undefined}
                   aiPickedSubject={aiPickedSubject}
                   aiFields={aiFields}
-                  issueDateError={issueDateIdentifyError}
+                  issueDateError={issueDateIdentifyError || periodMismatchError || undefined}
                   onBankAccountMissingChange={setBankAccountMissing}
                 />
               </div>
@@ -697,10 +699,7 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
                 />
               )}
 
-              {/* 開立日期與發票期間不符時即時顯示，優先於送出錯誤 */}
-              {mode === 'create' && (periodMismatchError || submitError) && (
-                <p className="text-right text-sm text-semantic-error">{periodMismatchError || submitError}</p>
-              )}
+              {mode === 'create' && submitError && <p className="text-right text-sm text-semantic-error">{submitError}</p>}
 
               {mode === 'create' && (
                 <div className="sticky bottom-0 -mx-4 flex justify-end gap-3 border-t border-neutral-blue-gray/20 bg-surface-off-white px-4 py-4 nav:static nav:mx-0 nav:border-0 nav:bg-transparent nav:px-0 nav:py-0">
