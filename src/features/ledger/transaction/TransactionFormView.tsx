@@ -8,7 +8,10 @@ import {
   createReceivableAllowance,
   fetchDailyDetail,
   fetchEntryDetail,
+  fetchEntryRevisions,
   reverseSummarySettle,
+  updatePayable,
+  updateReceivable,
 } from '@/api/ledger';
 import { listChannelRules } from '@/api/channelRules';
 import { listInvoiceBooks } from '@/api/invoiceBook';
@@ -21,6 +24,7 @@ import type {
   EntryDetailAllowanceDto,
   EntryDetailEntryDto,
   EntryDetailSettleEventDto,
+  LedgerEntryRevision,
 } from '@/api/types';
 import { deletePurchaseInvoice, voidSalesInvoice } from '@/api/vat';
 import { listVendors } from '@/api/vendors';
@@ -43,11 +47,12 @@ import SettlementReverseConfirmModal from './components/SettlementReverseConfirm
 import TransactionAllowanceListCard from './components/TransactionAllowanceListCard';
 import TransactionMetaCard from './components/TransactionMetaCard';
 import TransactionOriginCard from './components/TransactionOriginCard';
+import TransactionRevisionsCard from './components/TransactionRevisionsCard';
 import TransactionSettlementStatus from './components/TransactionSettlementStatus';
 import VoucherUpload from './components/VoucherUpload';
 import { applyIdentification } from './identification';
 import { useSettleEventOrigins } from './settleEventOrigins';
-import { EMPTY_TRANSACTION_FORM, formatYmd, mapInvoiceDetailToForm, resolveExpenseCategory, VOUCHER_KIND_MAP, VOUCHER_TYPES } from './data';
+import { buildTradeUpdateBody, EMPTY_TRANSACTION_FORM, formatYmd, mapInvoiceDetailToForm, resolveExpenseCategory, VOUCHER_KIND_MAP, VOUCHER_TYPES } from './data';
 import type { TransactionFormState, TransactionMode } from './types';
 
 interface TransactionFormViewProps {
@@ -192,6 +197,8 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
   const [savedForm, setSavedForm] = useState<TransactionFormState>(EMPTY_TRANSACTION_FORM);
   // 編輯畫面預設唯讀，需按「修改交易資訊」才開放欄位編輯
   const [editing, setEditing] = useState(false);
+  const [editSubmitting, setEditSubmitting] = useState(false);
+  const [editError, setEditError] = useState('');
   const [voidConfirmOpen, setVoidConfirmOpen] = useState(false);
   const [allowanceCreateOpen, setAllowanceCreateOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -227,6 +234,9 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
   const [reloadKey, setReloadKey] = useState(0);
   // 日記帳分錄；與主流程並行載入，失敗不阻擋主流程
   const [dailyLines, setDailyLines] = useState<DailyDetailLineDto[]>([]);
+  // 修改紀錄；獨立載入，失敗只在卡片內顯示錯誤，不阻擋主畫面
+  const [revisions, setRevisions] = useState<LedgerEntryRevision[]>([]);
+  const [revisionsError, setRevisionsError] = useState('');
 
   // 沖帳紀錄操作：恢復確認、編輯金額（僅手動沖帳）共用同一組送出中／錯誤狀態
   const [reverseTarget, setReverseTarget] = useState<EntryDetailSettleEventDto | null>(null);
@@ -303,6 +313,23 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
   }, [mode, side, transactionId]);
 
   useEffect(() => loadDetail(), [loadDetail, reloadKey]);
+
+  useEffect(() => {
+    if (mode !== 'edit' || !transactionId) return;
+    let cancelled = false;
+    fetchEntryRevisions({ ledgerEntryUuid: transactionId })
+      .then(result => {
+        if (cancelled) return;
+        setRevisions(result);
+        setRevisionsError('');
+      })
+      .catch(err => {
+        if (!cancelled) setRevisionsError(getFriendlyErrorMessage(err, '載入修改紀錄失敗'));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, transactionId, reloadKey]);
 
   // 折讓單追加查詢一次原單完整資訊，供「原始交易憑證」卡片顯示；失敗僅記錄錯誤，不阻擋主畫面
   useEffect(() => {
@@ -427,7 +454,7 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
   const handleSideChange = (next: Side) =>
     router.push(appendReturnQuery(`/ledger/new?side=${next}${back ? `&back=${encodeURIComponent(back.href)}` : ''}`, returnQuery));
 
-  // 編輯畫面「更新」尚未串接後端（按鈕為尚未開放狀態）；作廢／刪除已串接，成功後回列表
+  // 作廢／刪除成功後回列表
   const backToLedger = () => router.push(backHref);
   // 銷項作廢、進項刪除：後端會把原單標為作廢並追加迴轉分錄，原單不再出現在帳簿列表，故成功後直接返回
   const handleVoidOrDelete = async () => {
@@ -439,6 +466,43 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
     backToLedger();
   };
   const totalAmount = form.salesAmount + form.exemptSalesAmount + form.taxAmount;
+
+  // 修改交易：只送有變更的欄位（見 buildTradeUpdateBody）；成功後重載明細，
+  // 金額或科目變動時後端會重新過帳，日記帳分錄與修改紀錄也一併重新取得
+  const handleUpdate = async () => {
+    if (!transactionId) return;
+    if (!form.issueDate) {
+      setEditError('請選擇開立日期');
+      return;
+    }
+    if (!form.expenseCategory?.id) {
+      setEditError(side === 'purchase' ? '請選擇費用類別' : '請選擇收入科目');
+      return;
+    }
+    const changes = buildTradeUpdateBody(side, savedForm, form);
+    // 沒有任何變更：不打 API，直接結束編輯
+    if (Object.keys(changes).length === 0) {
+      setEditing(false);
+      setEditError('');
+      return;
+    }
+    setEditSubmitting(true);
+    setEditError('');
+    try {
+      const body = { ledgerEntryUuid: transactionId, ...changes };
+      if (side === 'sales') {
+        await updateReceivable(body);
+      } else {
+        await updatePayable(body);
+      }
+      reloadDetail();
+    } catch (err) {
+      // 被擋欄位（已沖帳、有折讓）、日期順序衝突等，後端 message 已寫明原因與欄位名稱
+      setEditError(getFriendlyErrorMessage(err));
+    } finally {
+      setEditSubmitting(false);
+    }
+  };
 
   const handleCreate = async () => {
     const error = validateForm(side, form);
@@ -565,11 +629,18 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
                   onChange={handleFieldChange}
                   readOnly={mode === 'edit' && !editing}
                   editing={editing}
-                  onStartEdit={() => setEditing(true)}
+                  onStartEdit={() => {
+                    setEditError('');
+                    setEditing(true);
+                  }}
                   onCancelEdit={() => {
                     setForm(savedForm);
+                    setEditError('');
                     setEditing(false);
                   }}
+                  onSubmitEdit={handleUpdate}
+                  editSubmitting={editSubmitting}
+                  editError={editError}
                   onVoidOrDelete={() => setVoidConfirmOpen(true)}
                   voidLabel={side === 'sales' ? '作廢' : '刪除'}
                   voidBlockReason={!invoiceUuid ? '此交易沒有發票憑證，無法作廢或刪除' : isAllowance ? '折讓單不支援作廢或刪除' : undefined}
@@ -592,6 +663,7 @@ export default function TransactionFormView({ mode, side, transactionId, returnQ
               {mode === 'edit' && entryDetail && (
                 <JournalCard lines={dailyLines} onRetry={reloadDetail} />
               )}
+              {mode === 'edit' && entryDetail && <TransactionRevisionsCard revisions={revisions} error={revisionsError} />}
               {/* 折讓單本身不能再被折讓，故僅原單顯示此卡片；常駐顯示（無折讓紀錄時卡片內顯示「尚無折讓紀錄」），
                   讓使用者能在交易詳細頁直接發現並開立折讓單；僅 invoice.ourInvoiceType 落在 1~7 範圍才顯示 */}
               {mode === 'edit' &&

@@ -1,5 +1,5 @@
 import { listOfficialSubjects } from '@/api/subjects';
-import type { EntryDetailEntryDto, EntryInvoiceDetailDto } from '@/api/types';
+import type { EntryDetailEntryDto, EntryInvoiceDetailDto, UpdateTradeBody } from '@/api/types';
 import type { SubjectOption } from '@/components/ui/SubjectSelect';
 import type { Side } from '../types';
 import type { TransactionFormState } from './types';
@@ -133,4 +133,66 @@ export async function resolveExpenseCategory(
     name: entry.subjectName || subject?.name || `科目 #${entry.officialAccountingSubjectId}`,
     companyAccountingSubjectUuid: entry.companyAccountingSubjectUuid,
   };
+}
+
+/**
+ * 修改交易：比對載入時的快照（saved）與目前表單，只組出有變更的欄位。
+ * 後端雖允許整張表單送出，但編輯畫面載入時並未帶回所有欄位（如廠商 uuid、進口欄位），
+ * 整張送會用表單預設值蓋掉後端原值，所以一律只送有差異的欄位。
+ * 回傳空物件代表沒有任何變更。
+ */
+export function buildTradeUpdateBody(
+  side: Side,
+  saved: TransactionFormState,
+  form: TransactionFormState,
+): Omit<UpdateTradeBody, 'companyUuid' | 'ledgerEntryUuid'> {
+  const body: Omit<UpdateTradeBody, 'companyUuid' | 'ledgerEntryUuid'> = {};
+
+  // 表單只有一個「開立日期」，與新增時相同，同時寫入交易日期與發票日期
+  const date = formatYmd(form.issueDate);
+  if (date && date !== formatYmd(saved.issueDate)) {
+    body.datetime = date;
+    body.invoiceDate = date;
+  }
+
+  // 後端會驗證總額＝未稅＋稅額＋免稅，任一金額有變就四欄一起送
+  if (
+    form.salesAmount !== saved.salesAmount ||
+    form.exemptSalesAmount !== saved.exemptSalesAmount ||
+    form.taxAmount !== saved.taxAmount
+  ) {
+    body.netAmount = form.salesAmount;
+    body.taxFreeAmount = form.exemptSalesAmount;
+    body.taxAmount = form.taxAmount;
+    body.totalAmount = form.salesAmount + form.exemptSalesAmount + form.taxAmount;
+  }
+
+  const subject = form.expenseCategory;
+  if (
+    subject?.id !== undefined &&
+    (subject.id !== saved.expenseCategory?.id ||
+      subject.companyAccountingSubjectUuid !== saved.expenseCategory?.companyAccountingSubjectUuid)
+  ) {
+    body.officialAccountingSubjectId = subject.id;
+    // 從子科目改回父科目時傳 "" 清掉原子科目
+    body.companyAccountingSubjectUuid = subject.companyAccountingSubjectUuid ?? '';
+  }
+
+  if (form.summary !== saved.summary) body.summary = form.summary;
+  // 新增交易時表單「備註」送的是發票備註 remark，修改維持同一欄
+  if (form.note !== saved.note) body.remark = form.note;
+
+  const taxId = side === 'sales' ? form.buyerTaxId : form.sellerTaxId;
+  const savedTaxId = side === 'sales' ? saved.buyerTaxId : saved.sellerTaxId;
+  if (taxId !== savedTaxId) {
+    body.counterpartyTaxId = taxId;
+    // 比照新增：有統編視為廠商(0)，否則視為個人(1)
+    body.counterpartyType = taxId ? 0 : 1;
+  }
+  const name = side === 'sales' ? form.buyerName : form.sellerName;
+  if (name !== (side === 'sales' ? saved.buyerName : saved.sellerName)) body.counterpartyName = name;
+
+  if (side === 'sales' && form.channel !== saved.channel) body.paymentChannelUuid = form.channel;
+
+  return body;
 }

@@ -52,6 +52,12 @@ interface TransactionMetaCardProps {
   editing?: boolean;
   onStartEdit?: () => void;
   onCancelEdit?: () => void;
+  /** 編輯畫面「更新」：送出修改 */
+  onSubmitEdit?: () => void;
+  /** 更新送出中，停用底部按鈕 */
+  editSubmitting?: boolean;
+  /** 更新失敗訊息（如後端擋下的已沖帳欄位），顯示於底部按鈕上方 */
+  editError?: string;
   onVoidOrDelete?: () => void;
   /** 底部危險按鈕文字，銷項為「作廢」、進項為「刪除」 */
   voidLabel?: string;
@@ -125,6 +131,9 @@ export default function TransactionMetaCard({
   editing = false,
   onStartEdit,
   onCancelEdit,
+  onSubmitEdit,
+  editSubmitting = false,
+  editError,
   onVoidOrDelete,
   voidLabel,
   voidBlockReason,
@@ -765,10 +774,11 @@ export default function TransactionMetaCard({
       <div className="flex flex-col gap-4">
         {mode === 'edit' && (
           <Field label="發票號碼" badge={form.isAllowance ? <Badge tone="info">折讓退款</Badge> : undefined}>
+            {/* 修改交易 API 不允許改銷項發票號碼；進項選單目前是假資料，也一併鎖定，避免送出錯誤號碼 */}
             <Select
               widthClassName="w-full"
               value={form.invoiceNumber}
-              disabled={side === 'sales' || readOnly}
+              disabled
               onValueChange={v => onChange({ invoiceNumber: v })}
             >
               {/* 進入編輯畫面的交易編碼本身不一定在假資料選單內，確保它一定被列為可顯示/選取的選項 */}
@@ -888,16 +898,24 @@ export default function TransactionMetaCard({
         </div>
 
         {mode === 'edit' && editing && (
-          <div className="flex justify-end gap-3 border-t border-neutral-blue-gray/20 pt-4">
-            <Button variant="danger" onClick={onVoidOrDelete} disabled={!!voidBlockReason} title={voidBlockReason}>
-              {voidLabel}
-            </Button>
-            <Button variant="outline" onClick={onCancelEdit}>
-              取消
-            </Button>
-            <Button variant="primary" comingSoon="更新功能尚未串接後端 API">
-              更新
-            </Button>
+          <div className="flex flex-col gap-3 border-t border-neutral-blue-gray/20 pt-4">
+            {editError && <p className="text-sm text-semantic-error">{editError}</p>}
+            <div className="flex justify-end gap-3">
+              <Button
+                variant="danger"
+                onClick={onVoidOrDelete}
+                disabled={!!voidBlockReason || editSubmitting}
+                title={voidBlockReason}
+              >
+                {voidLabel}
+              </Button>
+              <Button variant="outline" onClick={onCancelEdit} disabled={editSubmitting}>
+                取消
+              </Button>
+              <Button variant="primary" onClick={onSubmitEdit} disabled={editSubmitting}>
+                {editSubmitting ? '更新中…' : '更新'}
+              </Button>
+            </div>
           </div>
         )}
       </div>
