@@ -72,7 +72,7 @@ export default function PayrollTable({ items, onChange, readOnly = false, recalc
               免稅伙食費
               <div className="text-[11px] font-normal text-neutral-mid">符合稅法規定</div>
             </th>
-            <th className={`${thDeduction} min-w-[150px]`}>請假/遲到/早退</th>
+            <th className={`${thDeduction} min-w-[150px]`}>請假／遲到／早退</th>
             {customColumns.map(col => (
               <th key={col.id} className={`${col.isDeduction ? thDeduction : thNeutral} min-w-[150px] group`}>
                 <div className="flex items-center justify-between gap-2">
@@ -102,11 +102,11 @@ export default function PayrollTable({ items, onChange, readOnly = false, recalc
               <div className="text-[11px] font-normal text-neutral-mid">員工負擔，試算帶入，可編輯</div>
             </th>
             <th className={`${thDeduction} min-w-[150px]`}>
-              勞保費(員工)
+              勞保費（員工）
               <div className="text-[11px] font-normal text-neutral-mid">員工負擔，試算帶入，可編輯</div>
             </th>
             <th className={`${thDeduction} min-w-[150px]`}>
-              健保費(員工)
+              健保費（員工）
               <div className="text-[11px] font-normal text-neutral-mid">員工負擔，試算帶入，可編輯</div>
             </th>
             <th className={`${thDeduction} min-w-[150px]`}>

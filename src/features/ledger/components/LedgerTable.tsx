@@ -196,7 +196,7 @@ function SelectionExportRow({
             <Button size="sm" variant="ghost" onClick={onClear}>
               取消選取
             </Button>
-            <Button size="sm" variant="warm" icon={Download} comingSoon="匯出所選尚未串接後端 API">
+            <Button size="sm" variant="warm" icon={Download} comingSoon="匯出所選功能尚未開放">
               匯出所選
             </Button>
           </div>

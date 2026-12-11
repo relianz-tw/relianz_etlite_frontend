@@ -17,7 +17,7 @@ const SHOW_DATE_SIMULATOR = process.env.NODE_ENV !== 'production' || process.env
 
 const STATUS_OPTIONS: { value: Exclude<OperatingStatus, null>; title: string; desc: string }[] = [
   { value: 'under_one_year', title: '尚未結算申報過', desc: '公司營運未滿一年' },
-  { value: 'over_one_year', title: '穩定經營超過一年以上', desc: '已有前一年度的結算申報資料' },
+  { value: 'over_one_year', title: '穩定經營一年以上', desc: '已有前一年度的結算申報資料' },
 ];
 
 

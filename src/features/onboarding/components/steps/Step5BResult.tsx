@@ -186,7 +186,7 @@ export function Step5BResult() {
             <div className='flex flex-col gap-5'>
               <p className='text-sm text-neutral-dark/60 leading-relaxed'>
                 請選擇您的行業類別，讓 EasyTax
-                預估您每期營業稅以及年度營所稅會需要繳那個金額。如有確切的金額，可以切換到進階模式輸入，得到更準確的預估。
+                預估您每期營業稅及年度營所稅大約需要繳多少。如有確切的金額，可以切換到進階模式輸入，得到更準確的預估。
               </p>
               {/* 行業類別 */}
               <div className='flex flex-col gap-1'>
@@ -301,10 +301,10 @@ export function Step5BResult() {
               </div>
 
               {[
-                { key: 'revenue', label: '收入 (401)', required: true },
+                { key: 'revenue', label: '收入（401）', required: true },
                 {
                   key: 'costAndExpense',
-                  label: '成本及費用 (401)',
+                  label: '成本及費用（401）',
                   required: true,
                 },
                 { key: 'employeeSalary', label: '員工薪資', required: false },
@@ -413,7 +413,7 @@ export function Step5BResult() {
               disabled={loading}
               className='w-full rounded border border-brand-blue text-brand-blue py-3 font-medium text-sm hover:bg-brand-blue/5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed'
             >
-              {loading ? '計算中...' : '重新計算應納稅金'}
+              {loading ? '計算中…' : '重新計算應納稅金'}
             </button>
             <h2 className='text-base font-semibold text-neutral-dark font-notoSerif'>
               預估應納稅金試算結果
@@ -452,7 +452,7 @@ export function Step5BResult() {
                 注意：
               </p>
               {[
-                '營業稅屬於代扣稅金，應將稅金成本估算在您的商品/服務定價中，以免發生入不敷出的現象。',
+                '營業稅屬於代扣稅金，應將稅金成本估算在您的商品／服務定價中，以免發生入不敷出的現象。',
                 '目前試算結果係基於財政部公開資料（113年度營利事業各業所得額暨同業利潤）所產生之抽象化模型所製成，所採用之擴大書審率與淨利率為該產業大類之平均權重，僅供初步經營示意。',
                 '精準應納稅額須由 EasyTax 解析您的實際進銷項憑證、扣減項目及精確行業細分編號後產出。',
                 'EasyTax 透過系統提供營業人一條便利的報稅管道，並不代表營業人執行稅務申報。營業人有責任確保申報內容之正確性。',
@@ -476,7 +476,7 @@ export function Step5BResult() {
               disabled={loading}
               className='w-full rounded border border-brand-blue text-brand-blue py-3 font-medium text-sm hover:bg-brand-blue/5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed'
             >
-              {loading ? '計算中...' : '計算應納稅金'}
+              {loading ? '計算中…' : '計算應納稅金'}
             </button>
           ) : (
             <button
@@ -497,7 +497,7 @@ export function Step5BResult() {
             className='w-full rounded border border-brand-blue text-brand-blue py-3 font-medium text-sm hover:bg-brand-blue/5 transition-colors disabled:opacity-40 disabled:cursor-not-allowed'
           >
             {loading
-              ? '計算中...'
+              ? '計算中…'
               : result
                 ? '重新計算應納稅金'
                 : '計算應納稅金'}
@@ -550,7 +550,7 @@ export function Step5BResult() {
         <div className='flex flex-col gap-2 mt-2'>
           <p className='text-xs font-semibold text-neutral-dark/70'>注意：</p>
           {[
-            '營業稅屬於代扣稅金，應將稅金成本估算在您的商品/服務定價中，以免發生入不敷出的現象。',
+            '營業稅屬於代扣稅金，應將稅金成本估算在您的商品／服務定價中，以免發生入不敷出的現象。',
             '目前試算結果係基於財政部公開資料（113年度營利事業各業所得額暨同業利潤）所產生之抽象化模型所製成，所採用之擴大書審率與淨利率為該產業大類之平均權重，僅供初步經營示意。',
             '精準應納稅額須由 EasyTax 解析您的實際進銷項憑證、扣減項目及精確行業細分編號後產出。',
             'EasyTax 透過系統提供營業人一條便利的報稅管道，並不代表營業人執行稅務申報。營業人有責任確保申報內容之正確性。',

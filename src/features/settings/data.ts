@@ -178,7 +178,7 @@ export const SETTINGS_VENDORS: VendorRecord[] = [
   {
     id: 'V002',
     taxId: '',
-    name: '名子很長很長很長很長股份有限公司',
+    name: '名字很長很長很長很長股份有限公司',
     address: '',
     bankAccountName: '',
     bankCode: '',

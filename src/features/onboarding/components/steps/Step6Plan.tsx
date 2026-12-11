@@ -245,7 +245,7 @@ export function Step6Plan() {
           {/* 服務清單 */}
           {loadingServices ? (
             <div className='flex items-center gap-2 text-sm text-neutral-dark/50'>
-              <Loader2 size={14} className='animate-spin' /> 載入服務清單...
+              <Loader2 size={14} className='animate-spin' /> 載入服務清單…
             </div>
           ) : (
             <div className='flex flex-col gap-3'>
@@ -395,7 +395,7 @@ export function Step6Plan() {
             className='w-full'
             disabled={loadingServices || !selectedPlanId || submitting}
           >
-            {submitting ? '處理中...' : '立即開始免費 7 天試用'}
+            {submitting ? '處理中…' : '立即開始免費 7 天試用'}
           </Button>
         </MobileFixedBottom>
       </div>

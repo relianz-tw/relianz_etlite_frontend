@@ -57,7 +57,7 @@ export default function ReconPoolSummary({
           <span className="font-mono tabular-nums">{fmtCurrency(previewResult.totalBeforeRemaining)}</span>
         </div>
         <div className="flex items-center justify-between text-neutral-mid">
-          <span>實際{side === 'payable' ? '付出' : '存入'}金額</span>
+          <span>實際{side === 'payable' ? '付款' : '存入'}金額</span>
           <span className="font-mono tabular-nums">{fmtCurrency(Math.abs(previewResult.actualAmount))}</span>
         </div>
       </div>

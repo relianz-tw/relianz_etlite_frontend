@@ -3,7 +3,7 @@ import ReconciliationView from '@/features/reconciliation/ReconciliationView';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: '沖帳中心 | Easytax Lite',
+  title: '沖帳中心 | EasyTax Lite',
 };
 
 export default function ReconciliationPage({ searchParams }: { searchParams: { side?: string | string[] } }) {

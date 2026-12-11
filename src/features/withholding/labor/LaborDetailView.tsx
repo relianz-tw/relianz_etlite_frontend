@@ -102,7 +102,7 @@ export default function LaborDetailView({ uuid, incomeCode }: LaborDetailViewPro
             <ChevronLeft size={20} />
           </Link>
           <div className="flex flex-1 items-center justify-between">
-            <h1 className="font-notoSerif text-[22px] font-semibold tracking-tight text-neutral-dark">勞報單詳細</h1>
+            <h1 className="font-notoSerif text-[22px] font-semibold tracking-tight text-neutral-dark">勞報單詳情</h1>
             <Badge tone={record.signStatus === 1 ? 'success' : 'neutral'}>{record.signStatus === 1 ? '已簽署' : '未簽署'}</Badge>
           </div>
         </div>
@@ -124,7 +124,7 @@ export default function LaborDetailView({ uuid, incomeCode }: LaborDetailViewPro
               <Field label="姓名">
                 <TextInput disabled value={record.name} />
               </Field>
-              <Field label="身分證字號 / 居留證號碼">
+              <Field label="身分證字號／居留證號碼">
                 <TextInput disabled value={record.idNumber || '-'} />
               </Field>
               <Field label="國籍">
@@ -147,7 +147,7 @@ export default function LaborDetailView({ uuid, incomeCode }: LaborDetailViewPro
               <Field label="工作類型">
                 <TextInput disabled value={serviceTypeLabel(record.serviceType)} />
               </Field>
-              <Field label="專案名稱 / 勞務內容">
+              <Field label="專案名稱／勞務內容">
                 <TextInput disabled value={record.serviceName} />
               </Field>
               <div className="grid grid-cols-1 gap-4 nav:grid-cols-2">
@@ -159,10 +159,10 @@ export default function LaborDetailView({ uuid, incomeCode }: LaborDetailViewPro
                 </Field>
               </div>
               <Field label="標籤" badge={NOT_WIRED_BADGE}>
-                <TextInput disabled placeholder="尚未串接後端 API" value="" />
+                <TextInput disabled placeholder="尚未開放" value="" />
               </Field>
               <Field label="專案" badge={NOT_WIRED_BADGE}>
-                <TextInput disabled placeholder="尚未串接後端 API" value="" />
+                <TextInput disabled placeholder="尚未開放" value="" />
               </Field>
             </div>
           </SectionCard>

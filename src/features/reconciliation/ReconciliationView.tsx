@@ -511,7 +511,7 @@ export default function ReconciliationView({ initialSide = 'receivable' }: Recon
     if (summaryNegativeTotal) return '加總金額不可為負，請確認銀行手續費、電商平台扣款與額外金額';
     // 反向沖帳（見上方 isReversed 說明）合法，僅擋下「減項把金額吃到跟輸入方向相反」這種真正的輸入錯誤
     if (statementAmount > 0 && depositAmount < 0) return '實際存入金額不可為負，請確認銀行手續費與額外金額';
-    if (statementAmount < 0 && depositAmount > 0) return '實際付出金額不可為正，請確認銀行手續費與額外金額';
+    if (statementAmount < 0 && depositAmount > 0) return '實際付款金額不可為正，請確認銀行手續費與額外金額';
     if (otherDeductions.some(r => !r.subject?.id || !r.name.trim() || r.amount === 0)) return '請完整填寫額外金額的科目、名稱與金額';
     if (side === 'receivable' && platformFeeAmount !== 0) {
       const voucherTotal = platformFeeVouchers.reduce((sum, v) => sum + v.amount, 0);
@@ -789,7 +789,7 @@ export default function ReconciliationView({ initialSide = 'receivable' }: Recon
 
   // 行動版底部固定操作條摘要：逐筆沖帳顯示已選筆數／金額，匯總沖帳顯示手續費／實際存入(付出)金額；
   // 兩種模式按下按鈕都只是開啟 BottomSheet，真正送出仍是面板內既有的「確認沖帳」按鈕（見 handleOpenConfirm）
-  const mobileSummaryLabel = mode === 'perTxn' ? `已選 ${selectedUuids.size} 筆` : `銀行手續費 ${fmtCurrency(feeAmount)} · 實際${effectiveSide === 'payable' ? '付出' : '存入'}`;
+  const mobileSummaryLabel = mode === 'perTxn' ? `已選 ${selectedUuids.size} 筆` : `銀行手續費 ${fmtCurrency(feeAmount)} · 實際${effectiveSide === 'payable' ? '付款' : '存入'}`;
   const mobileSummaryValue = mode === 'perTxn' ? fmtCurrency(Math.abs(selectedAmount)) : fmtCurrency(Math.abs(depositAmount));
   const mobileActionLabel = mode === 'perTxn' ? '確認金額' : `確認沖帳 · ${selectableUuids.length} 筆`;
 

@@ -71,7 +71,7 @@ export default function SubjectAiAssistant({
         </button>
       </div>
       <p className="mt-2 text-xs leading-relaxed text-neutral-mid">
-        同一筆支出在不同業態會對應到不同科目，請一併說明你的行業與用途。
+        同一筆支出在不同業態會對應到不同科目，請一併說明您的行業與用途。
       </p>
 
       <div className="mt-3">

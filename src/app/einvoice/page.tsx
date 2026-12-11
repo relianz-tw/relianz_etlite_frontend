@@ -2,7 +2,7 @@ import { FileText } from 'lucide-react';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: '開立電子發票 | Easytax Lite',
+  title: '開立電子發票 | EasyTax Lite',
 };
 
 export default function EInvoicePage() {

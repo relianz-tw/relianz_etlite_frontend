@@ -14,7 +14,7 @@ export const PROJECT_PLACEHOLDER = '選擇專案';
 
 export const DECLARE_PERIOD_OPTIONS = ['115/02/09', '115/01/09', '115/03/09'];
 
-export const VOUCHER_TYPES = ['一般發票', '交通通聯', '水電瓦斯', '進口稅單', '收據 (無稅額)'];
+export const VOUCHER_TYPES = ['一般發票', '交通通聯', '水電瓦斯', '進口稅單', '收據（無稅額）'];
 
 /** 進項憑證種類 → API voucherKind 數字對照（0收據 1統一發票 2交通 3水電 4進口） */
 export const VOUCHER_KIND_MAP: Record<string, number> = {
@@ -22,7 +22,7 @@ export const VOUCHER_KIND_MAP: Record<string, number> = {
   交通通聯: 2,
   水電瓦斯: 3,
   進口稅單: 4,
-  '收據 (無稅額)': 0,
+  '收據（無稅額）': 0,
 };
 
 /** Date → API 需要的西元 YYYYMMDD 字串 */

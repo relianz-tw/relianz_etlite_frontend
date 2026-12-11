@@ -189,7 +189,7 @@ function RentalFormFields({ disabled, isEdit, initial, onSubmit }: RentalFormFie
 
         <SectionCard title="基本資訊" icon={User}>
           <div className="grid grid-cols-1 gap-4 nav:grid-cols-2">
-            <Field label="房東身份" required>
+            <Field label="房東身分" required>
               <SegmentedControl
                 options={[
                   { value: 'individual', label: '個人' },
@@ -361,7 +361,7 @@ function RentalFormFields({ disabled, isEdit, initial, onSubmit }: RentalFormFie
             </SectionCard>
 
             <SectionCard title="備註" icon={MessageSquare}>
-              <Textarea value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="輸入備註說明..." />
+              <Textarea value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="輸入備註說明…" />
             </SectionCard>
           </>
         )}
@@ -461,7 +461,7 @@ export default function RentalForm({ recordId, record, onReload, backHref }: Ren
     }
   };
 
-  const title = isEdit ? '租金扣繳詳細' : '新增租金扣繳資料';
+  const title = isEdit ? '租金扣繳詳情' : '新增租金扣繳資料';
 
   return (
     <div className="min-h-screen bg-surface-off-white">

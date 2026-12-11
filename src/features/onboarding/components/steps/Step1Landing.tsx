@@ -64,7 +64,7 @@ export function Step1Landing() {
         {/* 全站慣例用原生 img，不使用 next/image */}
         <img
           src='/etlite/promotional2.webp'
-          alt='Easytax 服務宣傳圖'
+          alt='EasyTax 服務宣傳圖'
           className='absolute inset-0 w-full h-full object-cover object-center'
         />
         <div className='absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/30 to-transparent pointer-events-none' />
@@ -77,7 +77,7 @@ export function Step1Landing() {
             <h1 className='text-xl md:text-2xl font-bold text-neutral-dark mb-2 font-notoSerif'>
               太強了！
               <br />
-              原本要花我好幾個小時的才能完成的稅務申報，Easytax
+              原本要花我好幾個小時才能完成的稅務申報，EasyTax
               只要不到五分鐘就完成！
             </h1>
           </div>
@@ -118,7 +118,7 @@ export function Step1Landing() {
 
         <MobileFixedBottom>
           <Button onClick={handleStart} disabled={loading} className='w-full'>
-            {loading ? '查詢中...' : '立即開始免費 7 天試用'}
+            {loading ? '查詢中…' : '立即開始免費 7 天試用'}
           </Button>
         </MobileFixedBottom>
       </div>

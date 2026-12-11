@@ -37,7 +37,7 @@ export default function WithholdingFilterBar({ query, onQueryChange, onSearch, a
           </div>
         </div>
         <div>
-          <label className="mb-1 block text-xs font-semibold text-neutral-mid">各類扣繳繳款狀態</label>
+          <label className="mb-1 block text-xs font-semibold text-neutral-mid">各類扣繳繳費狀態</label>
           <Select
             widthClassName="w-full"
             value={advanced.withholdingPaid}

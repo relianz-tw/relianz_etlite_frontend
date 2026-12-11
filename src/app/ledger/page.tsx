@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
 export const metadata: Metadata = {
-  title: '帳簿 | Easytax Lite',
+  title: '帳簿 | EasyTax Lite',
 };
 
 // LedgerView 內部使用 useSearchParams 讀取篩選/排序/分頁狀態，App Router 要求外層需有 Suspense 邊界，

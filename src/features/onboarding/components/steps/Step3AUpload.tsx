@@ -184,7 +184,7 @@ export function Step3AUpload() {
 
       if (isEncrypted) {
         setIsEncryptedPdf(true);
-        toast.error('這是一份加密的 PDF 無法進行辨識');
+        toast.error('這是一份加密的 PDF，無法進行辨識');
         return;
       }
 
@@ -365,7 +365,7 @@ export function Step3AUpload() {
           {/* 全站慣例用原生 img，不使用 next/image */}
           <img
             src='/etlite/promotional2.webp'
-            alt='Easytax 服務宣傳圖'
+            alt='EasyTax 服務宣傳圖'
             className='absolute inset-0 w-full h-full object-cover object-center'
           />
           <div className='absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/30 to-transparent pointer-events-none' />
@@ -385,10 +385,10 @@ export function Step3AUpload() {
                 自動憑證辨識
               </h2>
               <p className='text-sm md:text-base'>
-                如何取得合法憑證是一間公司合法節稅的核心觀念，但憑證有百百種，什麼才是合法，什麽憑證才可以抵稅？
+                如何取得合法憑證是一間公司合法節稅的核心觀念，但憑證有百百種，什麼才是合法，什麼憑證才可以抵稅？
                 EasyTax
                 可以大幅降低日常立帳時遇到的資料輸入煩惱，也可以針對您的憑證類別及業態去建議
-                適合的會計科目， 請上傳一張憑證看看 EasyTax 如何幫到您。
+                適合的會計科目，請上傳一張憑證，看看 EasyTax 如何幫助您。
               </p>
             </div>
 
@@ -458,7 +458,7 @@ export function Step3AUpload() {
                         className='text-brand-blue animate-spin'
                       />
                       <p className='text-sm font-medium text-brand-blue'>
-                        辨識中...
+                        辨識中…
                       </p>
                     </div>
                   )}
@@ -474,7 +474,7 @@ export function Step3AUpload() {
                     請將憑證檔案拉到這裡
                   </p>
                   <p className='text-xs text-neutral-dark/50 text-center'>
-                    或是上傳照片/檔案（{MAX_SIZE_MB}MB 以內 - JPG/PNG/PDF）
+                    或是上傳照片／檔案（{MAX_SIZE_MB}MB 以內 - JPG/PNG/PDF）
                   </p>
                   <Button variant='outline' size='sm' type='button'>
                     選擇上傳檔案
@@ -500,7 +500,7 @@ export function Step3AUpload() {
             )}
             {isNotVoucher && (
               <p className='text-sm text-neutral-dark/60'>
-                （此張可能不是一張憑證發票）
+                （這張可能不是發票或憑證）
               </p>
             )}
           </div>

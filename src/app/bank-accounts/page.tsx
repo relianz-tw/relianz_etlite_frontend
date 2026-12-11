@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
 export const metadata: Metadata = {
-  title: '銀行帳戶總覽 | Easytax Lite',
+  title: '銀行帳戶總覽 | EasyTax Lite',
 };
 
 // BankAccountsView 內部使用 useSearchParams 讀取帳戶/期間篩選狀態，App Router 要求外層需有 Suspense 邊界，

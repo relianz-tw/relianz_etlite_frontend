@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
 export const metadata: Metadata = {
-  title: '扣繳彙總明細 | Easytax Lite',
+  title: '扣繳彙總明細 | EasyTax Lite',
 };
 
 // WithholdingGroupView 內部依此 groupKey 搭配網址 ?ic= 類別代碼呼叫

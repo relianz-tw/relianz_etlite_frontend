@@ -332,7 +332,7 @@ export function identifyCit(file: File, openingYear: number, page?: number): Pro
 export const IDENTIFY_METADATA_ERROR_CODE = '0006';
 
 /** 0006 沒有後端說明時的講法；共用字典的「查無相關資料」在辨識情境會讓使用者以為是查詢失敗 */
-const METADATA_ERROR_MESSAGE = '這份文件的欄位規格後端尚未支援，請改用手動輸入或回報客服';
+const METADATA_ERROR_MESSAGE = '這份文件的欄位規格系統尚未支援，請改用手動輸入或回報客服';
 
 /**
  * 辨識失敗要顯示的訊息。除了 0006 之外都走共用的親善化邏輯（見 getFriendlyErrorMessage）；

@@ -48,7 +48,7 @@ export default function BankAccountCreateForm({ onCreated, onCancel, defaultBala
 
   const handleSave = async () => {
     if (!newAccount.nickname.trim() || !newAccount.accountNumber.trim()) {
-      setError('請填寫帳戶暱名與銀行帳號');
+      setError('請填寫帳戶暱稱與銀行帳號');
       return;
     }
     setSaving(true);
@@ -84,7 +84,7 @@ export default function BankAccountCreateForm({ onCreated, onCancel, defaultBala
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-3 nav:grid-cols-2">
           <div>
-            <Label required>帳戶暱名</Label>
+            <Label required>帳戶暱稱</Label>
             <TextInput
               placeholder="例：付款用國泰世華內科分行"
               value={newAccount.nickname}

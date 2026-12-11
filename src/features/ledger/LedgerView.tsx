@@ -418,7 +418,7 @@ export default function LedgerView() {
           onPageChange={p => updateFilters({ page: p })}
           rightSlot={
             <>
-              <Button variant="ghost" icon={Download} comingSoon="匯出總表尚未串接後端 API">
+              <Button variant="ghost" icon={Download} comingSoon="匯出總表功能尚未開放">
                 匯出總表
               </Button>
               <ExportRangeDialog

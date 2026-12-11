@@ -15,7 +15,7 @@ export function Step5AEstimator() {
         {/* 全站慣例用原生 img，不使用 next/image */}
         <img
           src='/etlite/promotional2.webp'
-          alt='Easytax 服務宣傳圖'
+          alt='EasyTax 服務宣傳圖'
           className='absolute inset-0 w-full h-full object-cover object-center'
         />
         <div className='absolute inset-x-0 top-0 h-24 bg-gradient-to-b from-black/30 to-transparent pointer-events-none' />
@@ -40,7 +40,7 @@ export function Step5AEstimator() {
             <p className='mt-4 text-sm md:text-base'>
               EasyTax
               滿足老闆的控制欲「隨時」都可以看到最新預估，請輸入您的營業額跟選擇您的業態，來看看
-              Easytax 如何為您節稅。
+              EasyTax 如何為您節稅。
             </p>
           </div>
         </div>

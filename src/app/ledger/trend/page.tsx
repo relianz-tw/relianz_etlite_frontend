@@ -3,7 +3,7 @@ import { parseReturnQueryParam } from '@/features/ledger/urlState';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: '交易金額趨勢 | Easytax Lite',
+  title: '交易金額趨勢 | EasyTax Lite',
 };
 
 interface LedgerTrendPageProps {

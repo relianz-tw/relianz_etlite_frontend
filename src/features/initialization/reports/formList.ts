@@ -26,8 +26,8 @@ export const FORM_LIST: FormListItem[] = [
   { formNo: 8, formCode: 'CIT_PROPERTY', title: '財產目錄', taxType: 'cit', optional: true },
   { formNo: 9, formCode: 'CIT_SHAREHOLDERS', title: '股東名簿', taxType: 'cit' },
   { formNo: 10, formCode: 'CIT_UNAMORTIZED', title: '未攤銷費用明細表', taxType: 'cit', optional: true },
-  { formNo: 11, formCode: 'VAT_401', title: '營業人銷售額與稅額申報書(401)', taxType: 'vat' },
-  { formNo: 12, formCode: 'VAT_403', title: '營業人銷售額與稅額申報書(403)', taxType: 'vat' },
+  { formNo: 11, formCode: 'VAT_401', title: '營業人銷售額與稅額申報書（401）', taxType: 'vat' },
+  { formNo: 12, formCode: 'VAT_403', title: '營業人銷售額與稅額申報書（403）', taxType: 'vat' },
   { formNo: 13, formCode: 'CIT_WH_RETURN', title: '各類所得扣繳暨免扣繳憑單申報書', taxType: 'cit', optional: true },
 ];
 

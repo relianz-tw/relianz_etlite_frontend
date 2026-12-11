@@ -345,7 +345,7 @@ export function Step8Checkout() {
         OrderInfo,
         '/api/onboardingBind'
       );
-      if (!res?.Token) throw new Error('Token 獲取失敗');
+      if (!res?.Token) throw new Error('Token 取得失敗');
 
       const envi =
         process.env.NEXT_PUBLIC_ECPAY_ENVIRONMENT === 'PROD' ? 'Prod' : 'Stage';
@@ -545,7 +545,7 @@ export function Step8Checkout() {
                 disabled={loading || loadingServices}
                 className='w-full'
               >
-                {loading ? '處理中...' : '下一步'}
+                {loading ? '處理中…' : '下一步'}
               </Button>
             </MobileFixedBottom>
           </div>
@@ -633,7 +633,7 @@ export function Step8Checkout() {
               {isECPayLoading && (
                 <div className='flex items-center justify-center py-8'>
                   <span className='text-sm text-neutral-dark/50'>
-                    載入付款系統中...
+                    載入付款系統中…
                   </span>
                 </div>
               )}
@@ -646,7 +646,7 @@ export function Step8Checkout() {
                 disabled={!isECPayInitialized || isSubmittingCard}
                 className='w-full'
               >
-                {isSubmittingCard ? '處理中...' : '開始免費試用'}
+                {isSubmittingCard ? '處理中…' : '開始免費試用'}
               </Button>
             </MobileFixedBottom>
           </div>

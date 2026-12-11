@@ -2,7 +2,7 @@ import LaborDocView from '@/features/withholding/labor/LaborDocView';
 import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
-  title: '勞務報酬單 | Easytax Lite',
+  title: '勞務報酬單 | EasyTax Lite',
 };
 
 export default function LaborDocPage({ params, searchParams }: { params: { id: string }; searchParams: { ic?: string } }) {

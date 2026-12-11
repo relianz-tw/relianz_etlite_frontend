@@ -10,14 +10,14 @@ export interface FileSlotDef {
 export const BUSINESS_TAX_SLOTS: FileSlotDef[] = [
   { code: 'VAT_RETURN', title: '營業稅申報書（401/403）' },
   { code: 'VAT_PAYMENT_SLIP', title: '營業稅繳款書' },
-  { code: 'VAT_PAYMENT_PROOF', title: '營業稅繳款證明' },
+  { code: 'VAT_PAYMENT_PROOF', title: '營業稅繳費證明' },
 ];
 
 /** 營所稅每年的檔案格 */
 export const INCOME_TAX_SLOTS: FileSlotDef[] = [
   { code: 'CIT_RETURN', title: '營所稅申報書' },
   { code: 'CIT_PAYMENT_SLIP', title: '營所稅繳款書' },
-  { code: 'CIT_PAYMENT_PROOF', title: '營所稅繳款證明' },
+  { code: 'CIT_PAYMENT_PROOF', title: '營所稅繳費證明' },
   { code: 'WITHHOLDING_RETURN', title: '各類扣繳申報書' },
 ];
 

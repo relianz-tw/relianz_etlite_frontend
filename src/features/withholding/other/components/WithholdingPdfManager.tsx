@@ -51,7 +51,7 @@ function DocList({ title, docs, emptyText, loading, onDelete }: DocListProps) {
     <div className="flex flex-col gap-2">
       <h4 className="text-sm font-medium text-neutral-mid">{title}</h4>
       {loading ? (
-        <p className="text-xs text-neutral-mid">載入中...</p>
+        <p className="text-xs text-neutral-mid">載入中…</p>
       ) : docs.length === 0 ? (
         <div className="rounded-md border border-neutral-blue-gray/20 bg-surface-cream py-6 text-center text-sm text-neutral-mid">{emptyText}</div>
       ) : (
@@ -220,7 +220,7 @@ export default function WithholdingPdfManager({ record }: WithholdingPdfManagerP
       setWithholdingPaid(true);
       setTaxProofOpen(false);
       loadDocs();
-    }, '上傳扣繳繳稅證明失敗');
+    }, '上傳扣繳繳費證明失敗');
 
   const handleUploadNhiProof = (file: File) =>
     runAction(async () => {
@@ -284,7 +284,7 @@ export default function WithholdingPdfManager({ record }: WithholdingPdfManagerP
                 產生扣繳繳款書
               </Button>
               <Button size="sm" variant={withholdingPaid ? 'primary' : 'outline'} disabled={withholdingPaid || isLocked || busy} onClick={() => setTaxProofOpen(true)}>
-                {withholdingPaid ? '繳款狀態 - 已繳納' : '繳款狀態 - 未繳納'}
+                {withholdingPaid ? '繳費狀態 - 已繳納' : '繳費狀態 - 未繳納'}
               </Button>
             </div>
           </div>
@@ -293,10 +293,10 @@ export default function WithholdingPdfManager({ record }: WithholdingPdfManagerP
               title="扣繳繳款書"
               docs={withholdingDocs}
               loading={docsLoading}
-              emptyText={withholdingProofs.length > 0 ? '您已繳款完畢！' : '尚未產生扣繳繳款書'}
+              emptyText={withholdingProofs.length > 0 ? '您已繳費完畢！' : '尚未產生扣繳繳款書'}
               onDelete={uuid => setDeleteTarget({ uuid, refresh: 'withholding' })}
             />
-            <DocList title="扣繳繳款證明" docs={withholdingProofs} loading={docsLoading} emptyText="尚未上傳繳款證明" />
+            <DocList title="扣繳繳費證明" docs={withholdingProofs} loading={docsLoading} emptyText="尚未上傳繳費證明" />
           </div>
         </div>
       )}
@@ -315,7 +315,7 @@ export default function WithholdingPdfManager({ record }: WithholdingPdfManagerP
                 產生二代健保繳款書
               </Button>
               <Button size="sm" variant={nhiPaid ? 'primary' : 'outline'} disabled={nhiPaid || isLocked || busy} onClick={() => setNhiProofOpen(true)}>
-                {nhiPaid ? '繳款狀態 - 已繳納' : '繳款狀態 - 未繳納'}
+                {nhiPaid ? '繳費狀態 - 已繳納' : '繳費狀態 - 未繳納'}
               </Button>
               {nhiPaid && NHI_DECLARE_SUPPORTED.has(incomeCode) && (
                 <Button
@@ -343,15 +343,15 @@ export default function WithholdingPdfManager({ record }: WithholdingPdfManagerP
               title="二代健保繳款書"
               docs={nhiDocs}
               loading={docsLoading}
-              emptyText={nhiProofs.length > 0 ? '您已繳款完畢！' : '尚未產生二代健保繳款書'}
+              emptyText={nhiProofs.length > 0 ? '您已繳費完畢！' : '尚未產生二代健保繳款書'}
               onDelete={uuid => setDeleteTarget({ uuid, refresh: 'nhi' })}
             />
-            <DocList title="二代健保繳款證明" docs={nhiProofs} loading={docsLoading} emptyText="尚未上傳繳款證明" />
+            <DocList title="二代健保繳費證明" docs={nhiProofs} loading={docsLoading} emptyText="尚未上傳繳費證明" />
           </div>
         </div>
       )}
 
-      <PaymentProofDialog open={taxProofOpen} onClose={() => setTaxProofOpen(false)} title="扣繳繳稅證明上傳" onConfirm={(_date, file) => handleUploadWithholdingProof(file)} />
+      <PaymentProofDialog open={taxProofOpen} onClose={() => setTaxProofOpen(false)} title="扣繳繳費證明上傳" onConfirm={(_date, file) => handleUploadWithholdingProof(file)} />
       <PaymentProofDialog open={nhiProofOpen} onClose={() => setNhiProofOpen(false)} title="二代健保繳費證明上傳" onConfirm={(_date, file) => handleUploadNhiProof(file)} />
 
       <ConfirmDialog

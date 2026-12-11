@@ -47,7 +47,7 @@ export default function CompletionNextStepDialog({ open, onClose, rocYear, phase
   ];
 
   return (
-    <Modal open={open} onClose={onClose} title="發票簿已建立，接下來要？" widthClassName="max-w-[480px]">
+    <Modal open={open} onClose={onClose} title="發票簿已建立，接下來要做什麼？" widthClassName="max-w-[480px]">
       <div className="flex flex-col gap-2">
         {options.map(({ icon: Icon, title, description, onSelect }) => (
           <button

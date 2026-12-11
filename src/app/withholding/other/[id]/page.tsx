@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import { Suspense } from 'react';
 
 export const metadata: Metadata = {
-  title: '扣繳資料詳細 | Easytax Lite',
+  title: '扣繳資料詳情 | EasyTax Lite',
 };
 
 // WithholdingFormView 內部依此 id（＝withholdingSummaryUuid）搭配網址 ?ic= 類別代碼

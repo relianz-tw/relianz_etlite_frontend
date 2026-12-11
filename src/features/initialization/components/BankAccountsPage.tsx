@@ -181,7 +181,7 @@ export function BankAccountsPage() {
             )}
             <p className='text-[13px] text-neutral-mid'>
               確認開帳後，系統會建立一個名為「其他」的預設銷售管道，用來歸類沒有特別指定管道的銷售款項，收款就記在這個帳戶。
-              日後可於「設定 / 收款設定」調整，或新增其他銷售管道。
+              日後可於「設定／收款設定」調整，或新增其他銷售管道。
             </p>
           </SectionCard>
         </>

@@ -41,7 +41,7 @@ export default function WithholdingTable({ rows, loading, searchTotals }: Withho
             <th className={`${thClass} text-right`}>扣繳稅額</th>
             <th className={`${thClass} text-right`}>二代健保</th>
             <th className={`${thClass} text-right`}>支付金額</th>
-            <th className={thClass}>繳款狀態</th>
+            <th className={thClass}>繳費狀態</th>
             <th className={thClass}>二代健保狀態</th>
           </tr>
         </thead>
@@ -49,7 +49,7 @@ export default function WithholdingTable({ rows, loading, searchTotals }: Withho
           {loading ? (
             <tr>
               <td colSpan={COLS} className="px-4 py-10 text-center text-sm text-neutral-mid">
-                載入中...
+                載入中…
               </td>
             </tr>
           ) : rows.length === 0 ? (

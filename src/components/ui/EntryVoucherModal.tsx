@@ -105,8 +105,8 @@ export default function EntryVoucherModal({ open, onClose, ledgerUuid, side, pre
   const allowanceNetAmount = allowances.reduce((sum, a) => sum + a.netAmount, 0);
   const allowanceTaxAmount = allowances.reduce((sum, a) => sum + a.taxAmount, 0);
   const allowanceRows: DetailRow[] = [
-    { label: '折讓/退回未稅金額', value: fmtCurrency(allowanceNetAmount) },
-    { label: '折讓/退回稅額', value: fmtCurrency(allowanceTaxAmount) },
+    { label: '折讓／退回未稅金額', value: fmtCurrency(allowanceNetAmount) },
+    { label: '折讓／退回稅額', value: fmtCurrency(allowanceTaxAmount) },
   ];
 
   return (
@@ -145,7 +145,7 @@ export default function EntryVoucherModal({ open, onClose, ledgerUuid, side, pre
             ))}
             {hasAllowances && (
               <p className="mt-1 text-xs text-neutral-mid">
-                註：折讓金額可能為多筆，如需查看細節請點選「查看原發票」來查看
+                註：折讓金額可能為多筆，如需查看細節，請點選「查看原發票」
               </p>
             )}
           </div>

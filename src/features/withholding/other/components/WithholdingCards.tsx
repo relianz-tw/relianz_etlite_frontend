@@ -60,7 +60,7 @@ export default function WithholdingCards({ rows, loading, searchTotals }: Withho
       </div>
 
       {loading ? (
-        <div className="rounded-md bg-surface-cream p-6 text-center text-sm text-neutral-mid">載入中...</div>
+        <div className="rounded-md bg-surface-cream p-6 text-center text-sm text-neutral-mid">載入中…</div>
       ) : rows.length === 0 ? (
         <div className="rounded-md bg-surface-cream p-6 text-center text-sm text-neutral-mid">此期間沒有更多的資料了</div>
       ) : (

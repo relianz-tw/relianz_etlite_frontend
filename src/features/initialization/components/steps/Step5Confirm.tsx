@@ -146,7 +146,7 @@ export function Step5Confirm() {
     // 開帳本身已經完成，建管道失敗不回頭擋使用者：設定頁與第一次新增銷項交易時都還有既有的開通入口可補
     if (state.receivingAccountUuid) {
       await createDefaultOtherChannel(state.receivingAccountUuid).catch(() => {
-        toast.error('預設銷售管道「其他」建立失敗，可於「設定 / 收款設定」手動啟用');
+        toast.error('預設銷售管道「其他」建立失敗，可於「設定／收款設定」手動啟用');
       });
     }
 

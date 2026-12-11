@@ -75,7 +75,7 @@ export default function InvoiceBookDialog({ open, onClose, onSubmit, periods, de
         await checkInvoiceTrackRule({ track: form.aphabeticLetter, year: String(parsed.rocYear + 1911), phase: String(parsed.phase) });
       } catch (err) {
         if (err instanceof ApiError && err.status === 400) {
-          setError('此發票字軌非屬於這期別的，請確認輸入內容是否正確');
+          setError('此字軌不屬於所選的發票期間，請確認輸入內容是否正確');
           setSubmitting(false);
           return;
         }

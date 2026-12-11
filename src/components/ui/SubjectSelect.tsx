@@ -174,7 +174,7 @@ export default function SubjectSelect({
         </div>
         <div role="listbox" className="max-h-72 overflow-auto py-1">
           {loading && (
-            <p className="px-3 py-2 text-sm text-neutral-mid">載入中...</p>
+            <p className="px-3 py-2 text-sm text-neutral-mid">載入中…</p>
           )}
           {!loading && error && (
             <p className="px-3 py-2 text-sm text-semantic-error">{error}</p>

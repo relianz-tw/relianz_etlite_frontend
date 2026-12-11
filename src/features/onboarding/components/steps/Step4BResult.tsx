@@ -674,7 +674,7 @@ export function Step4BResult() {
               disabled={calcBtnDisabled}
               className={calcBtnClass}
             >
-              {loading ? '計算中...' : '重新計算薪資'}
+              {loading ? '計算中…' : '重新計算薪資'}
             </button>
             <h2 className='text-base font-semibold text-neutral-dark'>
               薪資計算結果
@@ -751,7 +751,7 @@ export function Step4BResult() {
               disabled={calcBtnDisabled}
               className={calcBtnClass}
             >
-              {loading ? '計算中...' : '計算薪資'}
+              {loading ? '計算中…' : '計算薪資'}
             </button>
           ) : (
             <button
@@ -770,7 +770,7 @@ export function Step4BResult() {
             disabled={calcBtnDisabled}
             className={calcBtnClass}
           >
-            {loading ? '計算中...' : result ? '重新計算薪資' : '計算薪資'}
+            {loading ? '計算中…' : result ? '重新計算薪資' : '計算薪資'}
           </button>
         </div>
       </div>
