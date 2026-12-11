@@ -5,6 +5,7 @@ import type { SettlementReportId } from '../state/initializationReducer';
 const ALIASES: Partial<Record<SettlementReportId, string[]>> = {
   CIT_UNAMORTIZED: ['未攤銷'],
   CIT_BALANCE_SHEET: ['資產負債'],
+  CIT_DIVIDEND_RETURN: ['股利憑單申報書'],
 };
 
 /**
