@@ -173,7 +173,7 @@ function SalesCard({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           {!selectionMode && !!row.allowanceCount && <ExpandToggle expanded={expanded} onToggle={onToggle} />}
-          <span className="font-mono text-[15px] font-semibold text-neutral-dark">{row.voucherNumber ?? '—'}</span>
+          <span className={`font-mono text-[15px] font-semibold ${row.voided ? 'text-neutral-mid' : 'text-neutral-dark'}`}>{row.voucherNumber ?? '—'}</span>
           {row.isAllowance && (
             <Badge tone="info" variant="muted">
               折讓
@@ -184,11 +184,11 @@ function SalesCard({
       </div>
       <div className="truncate text-[13px] text-neutral-mid" title={row.counterparty}>{row.counterparty}</div>
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-lg font-semibold tabular-nums text-neutral-dark">{fmtCurrency(row.amount)}</span>
+        <span className={`font-mono text-lg font-semibold tabular-nums ${row.voided ? 'text-neutral-mid line-through' : 'text-neutral-dark'}`}>{fmtCurrency(row.amount)}</span>
         {!selectionMode && (
           <div className="flex flex-wrap justify-end gap-1.5" onClick={e => e.stopPropagation()}>
             {row.voided ? (
-              <span className="rounded-md bg-surface-cream px-2.5 py-1 text-xs font-semibold text-neutral-mid">已作廢</span>
+              <Badge tone="error">已作廢</Badge>
             ) : (
               <Button size="sm" variant="ghost" icon={CircleX} disabled={!!voidBlockReason} title={voidBlockReason ?? undefined} onClick={onVoid}>
                 作廢

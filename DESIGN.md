@@ -588,7 +588,7 @@ Hover：文字與圖示轉為 #005FA2（城信藍），無底色變化
 底色：不另加底色，斑馬紋照常（靠字色與刪除線區隔，符合「扁平但有層次」原則）
 ```
 
-對應元件：`src/features/business-tax/components/InvoiceTable.tsx`、`InvoiceCards.tsx`。
+對應元件：`src/features/business-tax/components/InvoiceTable.tsx`、`InvoiceCards.tsx`；帳簿銷項列表 `src/features/ledger/components/LedgerTable.tsx`、`LedgerCards.tsx`。
 
 ### 金額顯示（Currency Display）
 

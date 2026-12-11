@@ -76,7 +76,8 @@ export async function mapReceivableItemsToRows(items: ReceivableListItemDto[]): 
       paymentChannelUuid: item.paymentChannelUuid,
       voucherNumber: voucherNumberFromInvoice(item.invoice),
       invoiceUuid: item.invoice?.uuid || undefined,
-      voided: false,
+      // status 0 為已作廢（列表帶 includeVoided 才會回傳）
+      voided: item.status === 0,
       settledAmount: item.settledAmount,
       remainingAmount: item.remainingAmount,
       settlementStatus: item.settlementStatus,
