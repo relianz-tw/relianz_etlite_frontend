@@ -243,20 +243,21 @@ export default function LedgerView() {
   const handleAdvancedApply = (next?: AdvancedFilter) => updateFilters({ advanced: next ?? advanced, page: 1 });
 
   // 切換銷項／進項時重設簡易搜尋，避免帶著不相干欄位查詢；同步清空 rows 避免新 side 用舊型別（SalesRow/PurchaseRow 欄位不同）資料渲染而出錯
+  // 銷項／進項與子分頁切換皆傳 scroll: false，維持使用者目前的捲動位置，不彈回頁頂
   // 進階條件（金額/日期區間）刻意不重置，維持切換銷項/進項仍套用同一組進階篩選的既有行為
   const handleSideChange = (v: Side) => {
     setQuickField('id');
     setQuery('');
     setRows([]);
-    updateFilters({ side: v, subTab: defaultSubTabForSide(v), quickField: 'id', query: '', sort: DEFAULT_SORT, page: 1, channelUuid: null });
+    updateFilters({ side: v, subTab: defaultSubTabForSide(v), quickField: 'id', query: '', sort: DEFAULT_SORT, page: 1, channelUuid: null }, { scroll: false });
   };
   const handleSalesSubTabChange = (v: SalesSubTab) => {
     setRows([]);
-    updateFilters({ subTab: v, page: 1 });
+    updateFilters({ subTab: v, page: 1 }, { scroll: false });
   };
   const handlePurchaseSubTabChange = (v: PurchaseSubTab) => {
     setRows([]);
-    updateFilters({ subTab: v, page: 1 });
+    updateFilters({ subTab: v, page: 1 }, { scroll: false });
   };
   // 卡片 A（趨勢圖）長條點擊：寫回日期區間；再點同一根（range 為 null）代表清除
   const handleTrendRangeSelect = (range: { from: string; to: string } | null) => {
