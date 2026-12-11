@@ -184,7 +184,8 @@ export default function LedgerView() {
             totalAmount: result.totalAmount,
             totalCount: result.totalCount,
           }))
-        : (filters.subTab === 'receivable' ? fetchReceivables(body) : fetchReceivablesCollected(body)).then(async result => ({
+        : // 銷項帶 includeVoided：作廢單仍列出並標「已作廢」（後端合計已排除作廢單，不影響本頁／全部加總）
+          (filters.subTab === 'receivable' ? fetchReceivables({ ...body, includeVoided: true }) : fetchReceivablesCollected({ ...body, includeVoided: true })).then(async result => ({
             rows: (await mapReceivableItemsToRows(result.items)).filter(row => !row.isAllowance),
             total: result.total,
             pageAmount: result.pageAmount,

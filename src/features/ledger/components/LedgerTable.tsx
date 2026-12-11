@@ -302,7 +302,10 @@ export default function LedgerTable(props: LedgerTableProps) {
                       {!!row.allowanceCount && <ExpandToggle expanded={!!expanded[row.id]} onToggle={() => toggleExpand(row.id)} />}
                       <Link
                         href={withReturnParam(`/ledger/${row.uuid ?? row.id}?side=sales`, searchParams)}
-                        className="font-mono text-[13px] font-semibold text-neutral-dark hover:text-brand-blue hover:underline"
+                        className={cn(
+                          'font-mono text-[13px] font-semibold hover:text-brand-blue hover:underline',
+                          row.voided ? 'text-neutral-mid' : 'text-neutral-dark',
+                        )}
                       >
                         {row.voucherNumber ?? '—'}
                       </Link>
@@ -314,9 +317,9 @@ export default function LedgerTable(props: LedgerTableProps) {
                     </div>
                   </td>
                   <td className={tdClass}>
-                    <AmountCell amount={row.amount} className="font-semibold text-neutral-dark" />
+                    <AmountCell amount={row.amount} className={row.voided ? 'font-semibold text-neutral-mid line-through' : 'font-semibold text-neutral-dark'} />
                   </td>
-                  <td className={cn(tdClass, 'whitespace-normal break-words')}>{row.counterparty}</td>
+                  <td className={cn(tdClass, 'whitespace-normal break-words', row.voided && 'text-neutral-mid')}>{row.counterparty}</td>
                   <td className={`${tdClass} truncate text-neutral-mid`} title={channelLabel(row, channelNameByUuid)}>
                     {channelLabel(row, channelNameByUuid)}
                   </td>
@@ -326,9 +329,7 @@ export default function LedgerTable(props: LedgerTableProps) {
                   <td className={`${tdClass} font-mono`}>{row.date}</td>
                   <td className={`${tdClass} text-right`}>
                     {row.voided ? (
-                      <Button size="sm" variant="ghost" disabled icon={CircleX} className="w-[84px]">
-                        已作廢
-                      </Button>
+                      <Badge tone="error">已作廢</Badge>
                     ) : (
                       <Button
                         size="sm"

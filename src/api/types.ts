@@ -634,6 +634,8 @@ export interface ReceivablesFilterBody {
   page: number;
   /** 銷售管道 uuid；帶入時僅回傳該管道的交易與彙總數字（帳簿總覽「銷售管道佔比」卡片下鑽用） */
   paymentChannelUuid?: string;
+  /** true 時作廢單（status=0）一併列出；作廢單不計入任何合計（totalCount 等），但會計入分頁用的 total */
+  includeVoided?: boolean;
 }
 
 /** 銷項應收交易列表單筆項目 */
