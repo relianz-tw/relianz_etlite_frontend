@@ -2,6 +2,7 @@
 
 import type { FieldBBox } from '@/api/peit';
 import { buildEmptyRow, buildInitialReportsState, isSoleOrPartnership, ORG_TYPE_FIELD } from '../reports';
+import { EMPTY_JOURNAL_IMPORT_DRAFT, type JournalImportDraft } from '../journal-import/types';
 import { COMPANY_REGISTRATION_KEY, REGISTRATION_REPORT_KEYS } from '../reports/registrationKeys';
 import type { ReportPageSpec, VatFormCode } from '../reports/reportPages';
 import type { ReportFieldDef } from '../reports/types';
@@ -83,7 +84,7 @@ export interface ReportData {
  * 畫面流程的版本號。步驟編號是存進草稿的，流程一改舊草稿的數字就對不上畫面，
  * 所以每次調整步驟順序都要加一，RESTORE_STATE 會據此把對不上的草稿退回第一步（資料保留）。
  */
-export const FLOW_VERSION = 5;
+export const FLOW_VERSION = 6;
 
 /**
  * 這份草稿是不是改版前存的（沒有這個欄位的舊草稿也算）。步驟編號對不上現在的畫面，位置不能信。
@@ -185,9 +186,12 @@ export interface InitializationState {
     openDate: string; // YYYY-MM-DD
   };
   openingBalance: {
-    /** 開帳基準日（YYYY-MM-DD）；封面 metadata 無此欄位，目前沒有輸入入口 */
+    /** 開帳基準日（YYYY-MM-DD），營運狀況步驟填寫 */
     baseDate: string;
   };
+
+  /** 步驟 10 日記帳匯入的進度與選擇（傳票本身不存，見 JournalImportDraft） */
+  journalImport: JournalImportDraft;
 
   // 步驟 3 封面頁補充欄位 + 步驟 4 報表核對資料，key 為 ReportKey（營所稅各表預先建立，401／403 期別頁用到時才建立）
   reports: Record<ReportKey, ReportData>;
@@ -262,6 +266,7 @@ export const initialState: InitializationState = {
   openingBalance: {
     baseDate: '',
   },
+  journalImport: EMPTY_JOURNAL_IMPORT_DRAFT,
 
   reports: buildInitialReportsState(),
 
@@ -278,6 +283,7 @@ export type InitializationAction =
   | { type: 'RESTORE_STATE'; payload: InitializationState }
   /** 開發測試用的「重新開始」：整份回到流程起點（見 components/DraftEntryDialog） */
   | { type: 'RESET_FLOW' }
+  | { type: 'SET_JOURNAL_IMPORT'; payload: Partial<JournalImportDraft> }
   | { type: 'NEXT_STEP' }
   | { type: 'PREV_STEP' }
   | { type: 'GO_TO_STEP'; payload: { step: number; reportIndex?: number } }
@@ -345,11 +351,12 @@ export type InitializationAction =
 // 步驟順序：1=合約　2=付款資料（測試用，代替尚未串接的付款環節）　3=登記文件上傳　4=營運狀況
 //          5=負責人／合夥人資料（僅滿一年的獨資、合夥）　6=營所稅開始頁　7=封面／公司資料
 //          8=逐頁核對報表（僅滿一年；營業稅開始頁是其中一頁，見 reports/reportPages.ts 的 vatIntro）
-//          9=銀行帳戶　10=確認　11=完成
+//          9=銀行帳戶　10=日記帳匯入（可跳過）　11=確認　12=完成
 // 付款資料排最前面，是因為那裡的統一編號決定了要上傳哪一組登記文件（公司或商號）；
 // 登記文件接在後面，是因為後端辨識登記事項表會把公司基本資料帶入更後面的頁面
 // 營運狀況選「未滿一年」時無結算申報書可核對：略過營所稅開始頁，公司資料頁之後直接跳到銀行帳戶頁，不進報表頁
 // 銀行帳戶頁排在確認之前，是因為它要拿步驟 7 資產負債表的銀行存款來勾稽各帳戶的期初餘額
+// 日記帳匯入排在銀行帳戶之後，是因為匯入的銀行存款分錄要對應到剛建立的銀行帳戶，並以資產負債表的銀行存款核對；它可整步跳過
 // 改動這個順序時記得同步 FLOW_VERSION、utils/stepper.ts 與 app/initialization/initialization-client.tsx
 
 /**
@@ -368,8 +375,10 @@ export const STEP = {
   COMPANY: 7,
   REPORTS: 8,
   BANK_ACCOUNTS: 9,
-  CONFIRM: 10,
-  DONE: 11,
+  /** 日記帳匯入（可跳過）：有既有日記帳的客戶上傳檔案、檢查後匯入 */
+  JOURNAL_IMPORT: 10,
+  CONFIRM: 11,
+  DONE: 12,
 } as const;
 
 export interface StepTarget {
@@ -410,8 +419,10 @@ export function getPrevStep(state: InitializationState): StepTarget {
       return state.operatingStatus === 'over_one_year'
         ? { step: STEP.REPORTS, reportIndex: Math.max(state.reportPages.length - 1, 0) }
         : { step: STEP.COMPANY, reportIndex: 0 };
-    case STEP.CONFIRM:
+    case STEP.JOURNAL_IMPORT:
       return { step: STEP.BANK_ACCOUNTS, reportIndex: 0 };
+    case STEP.CONFIRM:
+      return { step: STEP.JOURNAL_IMPORT, reportIndex: 0 };
     default:
       return { step: state.currentStep, reportIndex: state.currentReportIndex };
   }
@@ -439,6 +450,8 @@ export function getNextStep(state: InitializationState): StepTarget {
       if (state.currentReportIndex < state.reportPages.length - 1) return { step: STEP.REPORTS, reportIndex: state.currentReportIndex + 1 };
       return { step: STEP.BANK_ACCOUNTS, reportIndex: 0 };
     case STEP.BANK_ACCOUNTS:
+      return { step: STEP.JOURNAL_IMPORT, reportIndex: 0 };
+    case STEP.JOURNAL_IMPORT:
       return { step: STEP.CONFIRM, reportIndex: 0 };
     case STEP.CONFIRM:
       return { step: STEP.DONE, reportIndex: 0 };
@@ -626,6 +639,8 @@ export function initializationReducer(state: InitializationState, action: Initia
         payment: { ...initialState.payment, ...action.payload.payment },
         reportYears: { ...initialState.reportYears, ...action.payload.reportYears },
         vatChoices: { ...initialState.vatChoices, ...action.payload.vatChoices },
+        // 改版前的草稿沒有這個欄位
+        journalImport: { ...EMPTY_JOURNAL_IMPORT_DRAFT, ...action.payload.journalImport },
       };
     }
 
@@ -704,6 +719,9 @@ export function initializationReducer(state: InitializationState, action: Initia
 
     case 'SET_COMPANY':
       return { ...state, company: { ...state.company, ...action.payload } };
+
+    case 'SET_JOURNAL_IMPORT':
+      return { ...state, journalImport: { ...state.journalImport, ...action.payload } };
 
     case 'SET_BALANCE_BASE_DATE':
       return { ...state, openingBalance: { ...state.openingBalance, baseDate: action.payload } };
