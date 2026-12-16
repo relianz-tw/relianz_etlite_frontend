@@ -44,6 +44,10 @@ const BankAccountsPage = dynamic(
   () => import('@/features/initialization/components/BankAccountsPage').then(m => ({ default: m.BankAccountsPage })),
   { loading: StepLoading }
 );
+const JournalImportPage = dynamic(
+  () => import('@/features/initialization/journal-import/JournalImportPage').then(m => ({ default: m.JournalImportPage })),
+  { loading: StepLoading }
+);
 const Step5Confirm = dynamic(
   () => import('@/features/initialization/components/steps/Step5Confirm').then(m => ({ default: m.Step5Confirm })),
   { loading: StepLoading }
@@ -123,6 +127,7 @@ function renderStep(currentStep: number, operatingStatus: InitializationState['o
   if (currentStep === STEP.COMPANY) return operatingStatus === 'over_one_year' ? <Step3Cover /> : <Step3CompanyInfo />;
   if (currentStep === STEP.REPORTS) return <Step4Reports />;
   if (currentStep === STEP.BANK_ACCOUNTS) return <BankAccountsPage />;
+  if (currentStep === STEP.JOURNAL_IMPORT) return <JournalImportPage />;
   if (currentStep === STEP.CONFIRM) return <Step5Confirm />;
   if (currentStep === STEP.DONE) return <Step6Done />;
 

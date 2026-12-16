@@ -2,7 +2,7 @@ import type { StepperItem } from '@/components/ui/Stepper';
 import type { ReportPageSpec } from '../reports/reportPages';
 import { STEP, stepRank, type InitializationState } from '../state/initializationReducer';
 
-/** 開帳精靈 Stepper 分組：內部有 1~11 共 11 個畫面（步驟 8 是逐頁報表），對外壓縮成 9 組顯示 */
+/** 開帳精靈 Stepper 分組：內部有 1~12 共 12 個畫面（步驟 8 是逐頁報表），對外壓縮成 10 組顯示 */
 export const INITIALIZATION_STEPPER_ITEMS: StepperItem[] = [
   { label: '合約' },
   { label: '付款資料' },
@@ -11,6 +11,7 @@ export const INITIALIZATION_STEPPER_ITEMS: StepperItem[] = [
   { label: '營所稅' },
   { label: '營業稅' },
   { label: '銀行帳戶' },
+  { label: '日記帳' },
   { label: '確認' },
   { label: '完成' },
 ];
@@ -30,8 +31,9 @@ export function getStepperIndex(state: Pick<InitializationState, 'currentStep' |
   if (currentStep === STEP.CIT_INTRO || currentStep === STEP.COMPANY) return 4;
   if (currentStep === STEP.REPORTS) return isVatPage(reportPages[currentReportIndex]) ? 5 : 4;
   if (currentStep === STEP.BANK_ACCOUNTS) return 6;
-  if (currentStep === STEP.CONFIRM) return 7;
-  return 8;
+  if (currentStep === STEP.JOURNAL_IMPORT) return 7;
+  if (currentStep === STEP.CONFIRM) return 8;
+  return 9;
 }
 
 /** 營業稅那一組的頁面：開始頁與各期別頁 */
@@ -74,6 +76,8 @@ export function getStepEntry(
     case 6:
       return { step: STEP.BANK_ACCOUNTS, reportIndex: 0 };
     case 7:
+      return { step: STEP.JOURNAL_IMPORT, reportIndex: 0 };
+    case 8:
       return { step: STEP.CONFIRM, reportIndex: 0 };
     default:
       return { step: STEP.DONE, reportIndex: 0 };
