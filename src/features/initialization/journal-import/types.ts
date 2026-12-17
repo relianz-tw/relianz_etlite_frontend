@@ -21,7 +21,12 @@ export type VoucherKind = 'sales' | 'purchase' | 'bank' | 'other';
 
 export type VoucherIssue = { kind: 'unbalanced'; diff: number } | { kind: 'missingDate' } | { kind: 'beforeOpen' };
 
+/** 使用者手動補過的傳票內容 */
+export type VoucherFix = Pick<ImportVoucher, 'date' | 'lines'>;
+
 export interface AnalyzedVoucher extends ImportVoucher {
+  /** 原檔的「傳票號碼|日期」，補資料後日期改變也不變；傳票號碼跨年度會重複，不能單獨當 key */
+  id: string;
   kind: VoucherKind;
   debitTotal: number;
   creditTotal: number;
@@ -75,8 +80,10 @@ export interface JournalImportDraft {
   stage: 'upload' | 'review' | 'confirm';
   file: { name: string; size: number } | null;
   columnChoices: Record<string, ColumnRole>;
-  /** 略過的傳票號碼 */
+  /** 略過的傳票（AnalyzedVoucher.id） */
   skipped: string[];
+  /** 手動補資料的結果，key 為 AnalyzedVoucher.id */
+  fixes: Record<string, VoucherFix>;
   answers: Record<string, string>;
   bankChoices: Record<string, string>;
 }
@@ -86,6 +93,7 @@ export const EMPTY_JOURNAL_IMPORT_DRAFT: JournalImportDraft = {
   file: null,
   columnChoices: {},
   skipped: [],
+  fixes: {},
   answers: {},
   bankChoices: {},
 };
