@@ -35,7 +35,7 @@ function VoucherTable({ vouchers }: { vouchers: AnalyzedVoucher[] }) {
           </thead>
           <tbody>
             {list.pageItems.map(v => (
-              <tr key={v.voucherNo} className='border-b border-neutral-blue-gray/20 last:border-0'>
+              <tr key={v.id} className='border-b border-neutral-blue-gray/20 last:border-0'>
                 <td className='py-2.5 pr-3 text-[13px] text-neutral-mid'>{formatYyyymmddRoc(v.date)}</td>
                 <td className='py-2.5 pr-3 font-mono text-[13px]'>{v.voucherNo}</td>
                 <td className='max-w-[260px] truncate py-2.5 pr-3 text-[13px]'>{v.lines[0]?.summary}</td>

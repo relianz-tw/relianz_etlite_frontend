@@ -6,10 +6,12 @@ import SectionCard from '@/components/ui/SectionCard';
 import StepNumber from '@/components/ui/StepNumber';
 import { fmtCurrency, formatYyyymmddRoc } from '@/lib/utils';
 import { TriangleAlert } from 'lucide-react';
+import { useState } from 'react';
 import type { AnalyzedVoucher } from '../types';
 import type { JournalImportController } from '../useJournalImport';
 import { SearchBox } from './SearchBox';
 import { usePagedSearch } from './usePagedSearch';
+import { VoucherFixModal } from './VoucherFixModal';
 
 const PAGE_SIZE = 5;
 
@@ -23,15 +25,16 @@ function issueLabel(v: AnalyzedVoucher): string {
   return '缺少日期';
 }
 
-/** 檢查結果①：借貸不平衡或缺資料的傳票，無法匯入；建議略過，使用者不用自己修 */
+/** 檢查結果①：借貸不平衡或缺資料的傳票，無法匯入；可手動補資料，或直接略過 */
 export function IssueList({ controller }: { controller: JournalImportController }) {
-  const { issues, unresolvedIssues, skipped, skipVoucher, skipAllIssues, restoreSkipped, highIssueRate } = controller;
+  const { issues, unresolvedIssues, skipped, skipVoucher, skipAllIssues, restoreSkipped, fixVoucher, restoreFixed, fixedCount, baseDate, openDate, highIssueRate } = controller;
+  const [editing, setEditing] = useState<AnalyzedVoucher | null>(null);
   const list = usePagedSearch(unresolvedIssues, matchesVoucher, PAGE_SIZE);
-  const skippedCount = issues.filter(v => skipped.has(v.voucherNo)).length;
+  const skippedCount = issues.filter(v => skipped.has(v.id)).length;
   // 只算「不平衡」的差額合計，缺日期的沒有差額
   const diffTotal = unresolvedIssues.reduce((sum, v) => sum + (v.issue?.kind === 'unbalanced' ? v.issue.diff : 0), 0);
 
-  if (issues.length === 0) return null;
+  if (issues.length === 0 && fixedCount === 0) return null;
 
   return (
     <SectionCard>
@@ -54,7 +57,7 @@ export function IssueList({ controller }: { controller: JournalImportController 
         <>
           <div className='flex flex-wrap items-center gap-3 rounded-md bg-surface-off-white p-3'>
             <span className='text-[13px] text-neutral-mid'>
-              建議全部略過。略過的傳票之後可自行補登{diffTotal > 0 && <>，差額合計 <strong className='text-neutral-dark'>{fmtCurrency(diffTotal)}</strong></>}。
+              可逐張補資料，或全部略過（之後可自行補登）{diffTotal > 0 && <>，差額合計 <strong className='text-neutral-dark'>{fmtCurrency(diffTotal)}</strong></>}。
             </span>
             <Button size='sm' className='ml-auto' onClick={skipAllIssues}>
               全部略過（{unresolvedIssues.length.toLocaleString()} 張）
@@ -78,15 +81,18 @@ export function IssueList({ controller }: { controller: JournalImportController 
               </thead>
               <tbody>
                 {list.pageItems.map(v => (
-                  <tr key={v.voucherNo} className='border-b border-neutral-blue-gray/20 last:border-0'>
+                  <tr key={v.id} className='border-b border-neutral-blue-gray/20 last:border-0'>
                     <td className='py-2.5 pr-3 font-mono text-[13px]'>{v.voucherNo}</td>
                     <td className='py-2.5 pr-3 text-[13px] text-neutral-mid'>{v.date ? formatYyyymmddRoc(v.date) : '—'}</td>
                     <td className='max-w-[220px] truncate py-2.5 pr-3 text-[13px]'>{v.lines[0]?.summary}</td>
                     <td className='py-2.5 pr-3 text-right text-[13px] tabular-nums'>{fmtCurrency(v.debitTotal)}</td>
                     <td className='py-2.5 pr-3 text-right text-[13px] tabular-nums'>{fmtCurrency(v.creditTotal)}</td>
                     <td className='py-2.5 pr-3 text-[13px] font-semibold text-semantic-error'>{issueLabel(v)}</td>
-                    <td className='py-2.5 text-right'>
-                      <button type='button' onClick={() => skipVoucher(v.voucherNo)} className='min-h-9 px-2 text-[13px] font-semibold text-brand-blue hover:underline'>
+                    <td className='whitespace-nowrap py-2.5 text-right'>
+                      <button type='button' onClick={() => setEditing(v)} className='min-h-9 px-2 text-[13px] font-semibold text-brand-blue hover:underline'>
+                        補資料
+                      </button>
+                      <button type='button' onClick={() => skipVoucher(v.id)} className='min-h-9 px-2 text-[13px] font-semibold text-brand-blue hover:underline'>
                         略過
                       </button>
                     </td>
@@ -113,6 +119,14 @@ export function IssueList({ controller }: { controller: JournalImportController 
         <p className='text-sm font-semibold text-semantic-success'>全部有問題的傳票都已處理</p>
       )}
 
+      {fixedCount > 0 && (
+        <p className='text-[13px] text-neutral-mid'>
+          已手動修改 {fixedCount.toLocaleString()} 張。
+          <button type='button' onClick={restoreFixed} className='ml-1 font-semibold text-brand-blue hover:underline'>
+            全部還原
+          </button>
+        </p>
+      )}
       {skippedCount > 0 && (
         <p className='text-[13px] text-neutral-mid'>
           已略過 {skippedCount.toLocaleString()} 張，不會匯入。
@@ -122,6 +136,18 @@ export function IssueList({ controller }: { controller: JournalImportController 
         </p>
       )}
       <p className='text-[13px] leading-relaxed text-neutral-mid'>若差額很大（例如整張傳票只有單邊金額），多半是檔案缺漏資料；此類過多時，建議向檔案提供者重新取得完整檔案。</p>
+      {editing && (
+        <VoucherFixModal
+          voucher={editing}
+          baseDate={baseDate}
+          openDate={openDate}
+          onClose={() => setEditing(null)}
+          onSave={fix => {
+            fixVoucher(editing.id, fix);
+            setEditing(null);
+          }}
+        />
+      )}
     </SectionCard>
   );
 }

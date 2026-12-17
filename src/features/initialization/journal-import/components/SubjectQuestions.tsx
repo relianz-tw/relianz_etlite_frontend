@@ -27,7 +27,7 @@ export function SubjectQuestions({ controller }: { controller: JournalImportCont
         <h2 className='text-base font-semibold text-neutral-dark'>{questions.length} 個會計科目待確認</h2>
       </div>
       <p className='text-sm leading-relaxed text-neutral-dark'>
-        系統已自動對應 {parsed.autoMappedSubjectCount} 個科目，以下 {questions.length} 個信心較低，請選擇最接近的用途。<strong>不確定時可選「待分類」</strong>，不影響繼續，之後仍可調整。
+        系統已自動對應 {parsed.autoMappedSubjectCount} 個科目，以下 {questions.length} 個系統不太確定，請選擇最接近的用途。<strong>不確定時可選「待分類」</strong>，不影響繼續，之後仍可調整。
       </p>
       <div className='flex flex-wrap items-center gap-3 rounded-md bg-surface-off-white p-3'>
         <span className='text-[13px] text-neutral-mid'>不想逐項確認？</span>

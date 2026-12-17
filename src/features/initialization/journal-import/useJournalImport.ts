@@ -6,7 +6,7 @@ import { analyzeVoucher } from './analyze';
 import { matchBankAccount } from './checks';
 import { buildMockImport } from './mockData';
 import { IMPORT_STAGES, PARSE_STAGES, runMockProgress, type ProgressState } from './progress';
-import { PENDING_OPTION_ID, type AnalyzedVoucher, type ColumnRole, type JournalImportDraft, type VoucherKind } from './types';
+import { PENDING_OPTION_ID, type AnalyzedVoucher, type ColumnRole, type JournalImportDraft, type VoucherFix, type VoucherKind } from './types';
 
 export type ImportStage = 'upload' | 'review' | 'confirm';
 export type AsyncStatus = 'idle' | 'busy' | 'done' | 'error';
@@ -40,7 +40,7 @@ interface UseJournalImportOptions {
 export function useJournalImport({ baseDate, openDate, bankAccounts, saved, save }: UseJournalImportOptions) {
   // 使用者的選擇都直接存在草稿裡：columnChoices（欄位用途，key 為原檔表頭）、answers（科目問題，key 為科目代號）、
   // bankChoices（手動選的銀行帳戶，key 為原檔銀行存款科目代號；沒選過的用自動比對）
-  const { stage, file, columnChoices, answers, bankChoices } = saved;
+  const { stage, file, columnChoices, answers, bankChoices, fixes } = saved;
   const skipped = useMemo(() => new Set(saved.skipped), [saved.skipped]);
   const [uploading, setUploading] = useState(false);
   const parseStatus: AsyncStatus = uploading ? 'busy' : file ? 'done' : 'idle';
@@ -53,7 +53,14 @@ export function useJournalImport({ baseDate, openDate, bankAccounts, saved, save
   const setStage = useCallback((next: ImportStage) => save({ stage: next }), [save]);
   const [importStatus, setImportStatus] = useState<AsyncStatus>('idle');
 
-  const analyzed = useMemo(() => (parsed ? parsed.vouchers.map(v => analyzeVoucher(v, openDate)) : []), [parsed, openDate]);
+  const analyzed = useMemo<AnalyzedVoucher[]>(
+    () =>
+      (parsed?.vouchers ?? []).map(v => {
+        const id = `${v.voucherNo}|${v.date}`;
+        return { ...analyzeVoucher({ ...v, ...fixes[id] }, openDate), id };
+      }),
+    [parsed, openDate, fixes],
+  );
   const inPeriod = useMemo(() => analyzed.filter(v => isInPeriod(v, baseDate)), [analyzed, baseDate]);
   const outOfPeriodCount = analyzed.length - inPeriod.length;
 
@@ -61,7 +68,7 @@ export function useJournalImport({ baseDate, openDate, bankAccounts, saved, save
   const columnsResolved = unsureColumns.every(c => columnChoices[c.header]);
 
   const issues = useMemo(() => inPeriod.filter(v => v.issue), [inPeriod]);
-  const unresolvedIssues = useMemo(() => issues.filter(v => !skipped.has(v.voucherNo)), [issues, skipped]);
+  const unresolvedIssues = useMemo(() => issues.filter(v => !skipped.has(v.id)), [issues, skipped]);
   const importable = useMemo(() => inPeriod.filter(v => !v.issue), [inPeriod]);
 
   const pendingQuestions = useMemo(() => (parsed ? parsed.questions.filter(q => !answers[q.subjectCode]) : []), [parsed, answers]);
@@ -92,7 +99,7 @@ export function useJournalImport({ baseDate, openDate, bankAccounts, saved, save
       setUploading(true);
       setImportStatus('idle');
       // 換檔就清掉舊檔的所有選擇
-      save({ file: null, stage: 'upload', columnChoices: {}, skipped: [], answers: {}, bankChoices: {} });
+      save({ file: null, stage: 'upload', columnChoices: {}, skipped: [], fixes: {}, answers: {}, bankChoices: {} });
       cancelProgress.current = runMockProgress(PARSE_STAGES, setProgress, () => {
         save({ file: { name: picked.name, size: picked.size } });
         setUploading(false);
@@ -103,15 +110,17 @@ export function useJournalImport({ baseDate, openDate, bankAccounts, saved, save
   );
 
   const removeFile = useCallback(() => {
-    save({ file: null, stage: 'upload', columnChoices: {}, skipped: [], answers: {}, bankChoices: {} });
+    save({ file: null, stage: 'upload', columnChoices: {}, skipped: [], fixes: {}, answers: {}, bankChoices: {} });
   }, [save]);
 
   const chooseBankAccount = useCallback((subjectCode: string, accountId: string) => save({ bankChoices: { ...bankChoices, [subjectCode]: accountId } }), [save, bankChoices]);
 
   const chooseColumn = useCallback((header: string, role: ColumnRole) => save({ columnChoices: { ...columnChoices, [header]: role } }), [save, columnChoices]);
 
-  const skipVoucher = useCallback((voucherNo: string) => save({ skipped: [...saved.skipped, voucherNo] }), [save, saved.skipped]);
-  const skipAllIssues = useCallback(() => save({ skipped: issues.map(v => v.voucherNo) }), [save, issues]);
+  const skipVoucher = useCallback((id: string) => save({ skipped: [...saved.skipped, id] }), [save, saved.skipped]);
+  const skipAllIssues = useCallback(() => save({ skipped: issues.map(v => v.id) }), [save, issues]);
+  const fixVoucher = useCallback((id: string, fix: VoucherFix) => save({ fixes: { ...fixes, [id]: fix } }), [save, fixes]);
+  const restoreFixed = useCallback(() => save({ fixes: {} }), [save]);
   const restoreSkipped = useCallback(() => save({ skipped: [] }), [save]);
 
   const answerQuestion = useCallback((subjectCode: string, optionId: string) => save({ answers: { ...answers, [subjectCode]: optionId } }), [save, answers]);
@@ -156,6 +165,11 @@ export function useJournalImport({ baseDate, openDate, bankAccounts, saved, save
     skipVoucher,
     skipAllIssues,
     restoreSkipped,
+    fixVoucher,
+    restoreFixed,
+    fixedCount: Object.keys(fixes).length,
+    baseDate,
+    openDate,
     highIssueRate: inPeriod.length > 0 && issues.length / inPeriod.length > HIGH_ISSUE_RATE,
     importable,
     countByKind,

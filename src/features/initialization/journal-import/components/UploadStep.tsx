@@ -97,7 +97,7 @@ export function UploadStep({ controller, baseDate, openYear }: UploadStepProps) 
             <div key={column.header} className='grid grid-cols-1 gap-2 rounded-md bg-surface-off-white p-3 nav:grid-cols-[1fr_1.4fr_1fr] nav:items-center nav:gap-4'>
               <div className='flex flex-col gap-0.5'>
                 <span className='text-sm font-semibold text-neutral-dark'>{column.header}</span>
-                <span className='text-xs text-semantic-warm-dark'>辨識信心較低</span>
+                <span className='text-xs text-semantic-warm-dark'>系統看不出用途，請您指定</span>
               </div>
               <div className='flex flex-col gap-0.5'>
                 <span className='text-xs text-neutral-mid'>內容範例</span>
