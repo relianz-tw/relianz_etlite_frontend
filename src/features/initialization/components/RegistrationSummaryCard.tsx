@@ -1,9 +1,10 @@
 'use client';
 
-import { CircleCheck, Loader2, TriangleAlert } from 'lucide-react';
+import { CircleCheck, FileText, Loader2, TriangleAlert } from 'lucide-react';
 import SectionCard from '@/components/ui/SectionCard';
 import { useFormMetadata } from '../hooks/useFormMetadata';
-import type { DocRowSection, IdentifiableDocSpec } from '../reports';
+import { missingRequiredKeys, type DocRowSection, type IdentifiableDocSpec } from '../reports';
+import { syncDocValues } from '../hooks/useRegistrationIdentify';
 import { useInitialization } from '../state/InitializationContext';
 import { ReportFieldRow } from './ReportFieldRow';
 import { RowCards } from './ReportTable';
@@ -13,10 +14,10 @@ import { useInitPaperStore } from './paper/useInitPaperStore';
 /**
  * 登記文件（登記事項表、商業登記抄本、統一發票購票證）的辨識結果摘要。
  * 這幾張表最多近百個欄位、開帳只用得到十幾個，所以不畫完整紙本頁、也不給對照面板；
- * 要顯示哪些欄位由該文件的 IdentifiableDocSpec 決定，欄位標籤與型別一律取自 metadata，
- * 沒有辨識到值的欄位不顯示。
+ * 要顯示哪些欄位由該文件的 IdentifiableDocSpec 決定，欄位標籤與型別一律取自 metadata。
+ * 欄位一律顯示，上傳辨識前也能手填。
  */
-export function RegistrationSummaryCard({ spec }: { spec: IdentifiableDocSpec }) {
+export function RegistrationSummaryCard({ spec, uploaded }: { spec: IdentifiableDocSpec; uploaded: boolean }) {
   const { state, dispatch } = useInitialization();
   const { page, loading, error, retry } = useFormMetadata(spec.formNo, spec.formYear);
   const report = state.reports[spec.formCode];
@@ -39,7 +40,7 @@ export function RegistrationSummaryCard({ spec }: { spec: IdentifiableDocSpec })
         <p className='flex items-start gap-1.5 text-sm text-semantic-error'>
           <TriangleAlert size={16} className='mt-0.5 shrink-0' />
           <span>
-            欄位資訊載入失敗，無法顯示辨識結果（資料仍已帶入後面的頁面）。
+            欄位資訊載入失敗，暫時無法顯示欄位。
             <button type='button' onClick={retry} className='ml-1 font-medium text-brand-blue underline-offset-2 hover:underline'>
               重試
             </button>
@@ -53,21 +54,28 @@ export function RegistrationSummaryCard({ spec }: { spec: IdentifiableDocSpec })
   const groups = spec.summaryGroups
     .map(group => ({
       title: group.title,
-      // 只畫辨識到有值的欄位，不然整張卡會變成一堆空格
-      fields: group.keys.map(key => page.fieldMap[key]).filter(field => field && (fields[field.key]?.value ?? '') !== ''),
+      fields: group.keys.map(key => page.fieldMap[key]).filter(Boolean),
     }))
     .filter(group => group.fields.length > 0);
 
   const rowSection = spec.rowSection;
   const rowColumns = rowSection ? rowSection.columnKeys.map(key => page.fieldMap[key]).filter(Boolean) : [];
   const hasRows = (report?.rows.length ?? 0) > 0 && rowColumns.length > 0;
-  const appliedCount = groups.reduce((sum, group) => sum + group.fields.length, 0) + (report?.rows.length ?? 0);
+  const appliedCount =
+    groups.reduce((sum, group) => sum + group.fields.filter(field => (fields[field.key]?.value ?? '') !== '').length, 0) + (report?.rows.length ?? 0);
+  const missing = new Set(missingRequiredKeys(spec, state.reports));
+
+  const handleChange = (key: string, value: string | number) => {
+    dispatch({ type: 'SET_REPORT_FIELD', payload: { reportId: spec.formCode, key, value } });
+    // 手動修改要跟著帶到封面與公司資料
+    syncDocValues(spec, { [key]: value }, [], state, dispatch);
+  };
 
   return (
     <SectionCard>
       <span className='flex items-center gap-2 text-sm font-bold text-neutral-dark'>
-        <CircleCheck size={18} className='shrink-0 text-semantic-success' />
-        已從這份檔案帶入 {appliedCount} 項資料
+        {uploaded ? <CircleCheck size={18} className='shrink-0 text-semantic-success' /> : <FileText size={18} className='shrink-0 text-neutral-mid' />}
+        {uploaded ? `目前帶入 ${appliedCount} 項資料` : '請填寫欄位，或上傳文件自動帶入'}
       </span>
 
       {groups.map(group => (
@@ -80,7 +88,9 @@ export function RegistrationSummaryCard({ spec }: { spec: IdentifiableDocSpec })
                 field={field}
                 data={fields[field.key] ?? { value: '', aiFilled: false }}
                 // 公司聯絡電話等是各份文件共用的欄位，改這裡會一併更新封面與其餘報表（見 setReportFieldSynced）
-                onChange={value => dispatch({ type: 'SET_REPORT_FIELD', payload: { reportId: spec.formCode, key: field.key, value } })}
+                onChange={value => handleChange(field.key, value)}
+                required={spec.requiredKeys.includes(field.key)}
+                error={uploaded && missing.has(field.key) ? '此欄位為必填' : undefined}
               />
             ))}
           </div>

@@ -30,6 +30,7 @@ export {
   hasRegistrationData,
   isMaskedValue,
   lockedCoverValues,
+  missingRequiredKeys,
   pickRowsByKeys,
   registrationApprovedDate,
   representativeRow,

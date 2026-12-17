@@ -82,8 +82,9 @@ export function getFieldWarning(fieldCode: string, value: string | number | unde
 }
 
 function pickValidator(fieldCode: string): ((value: string) => string | null) | null {
-  if (fieldCode === 'HDR_VAT_NO') return validateTaxId;
-  if (fieldCode === 'HDR_TAX_REG_NO' || fieldCode === 'HDR_WH_TAX_REG_NO') return validateTaxRegNo;
+  // TAX_ID、HDR_TAX_ID、TAX_REG_NO 是登記文件自己的欄位碼
+  if (fieldCode === 'HDR_VAT_NO' || fieldCode === 'HDR_TAX_ID' || fieldCode === 'TAX_ID') return validateTaxId;
+  if (fieldCode === 'TAX_REG_NO' || fieldCode === 'HDR_TAX_REG_NO' || fieldCode === 'HDR_WH_TAX_REG_NO') return validateTaxRegNo;
   if (fieldCode === 'HDR_OWNER_ID' || /^FILER_.*_ID_NO$/.test(fieldCode)) return validateNationalId;
   if (fieldCode === 'ROW_ID_NO') return validateTaxIdOrNationalId;
   if (/PHONE$/.test(fieldCode) || fieldCode === 'HDR_FAX') return validatePhone;
