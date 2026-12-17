@@ -4,7 +4,7 @@ import type { OrgType, SettlementReportId } from '../state/initializationReducer
 const ROC_YEAR_OFFSET = 1911;
 
 export interface FormListItem {
-  /** metadata API 的文件編號（1–13、17；14–16 為登記文件，見 registrationForm.ts） */
+  /** metadata API 的文件編號（1–13、17、18；14–16 為登記文件，見 registrationForm.ts） */
   formNo: number;
   formCode: SettlementReportId;
   title: string;
@@ -14,7 +14,7 @@ export interface FormListItem {
   optional?: boolean;
 }
 
-/** 14 份開帳文件，順序即 formNo；封面（formNo 1）併入步驟 3，其餘為步驟 4 逐頁核對（營所稅各表依 formNo 排，營業稅 401／403 依期別展開） */
+/** 15 份開帳文件，順序即 formNo；封面（formNo 1）併入步驟 3，其餘為步驟 4 逐頁核對（營所稅各表依 formNo 排，營業稅 401／403 依期別展開） */
 export const FORM_LIST: FormListItem[] = [
   { formNo: 1, formCode: 'CIT_COVER', title: '營利事業所得稅結算申報書封面', taxType: 'cit' },
   { formNo: 2, formCode: 'CIT_INCOME_TAX', title: '損益及稅額計算表', taxType: 'cit' },
@@ -30,6 +30,7 @@ export const FORM_LIST: FormListItem[] = [
   { formNo: 12, formCode: 'VAT_403', title: '營業人銷售額與稅額申報書（403）', taxType: 'vat' },
   { formNo: 13, formCode: 'CIT_WH_RETURN', title: '各類所得扣繳暨免扣繳憑單申報書', taxType: 'cit', optional: true },
   { formNo: 17, formCode: 'CIT_DIVIDEND_RETURN', title: '股利憑單申報書', taxType: 'cit', optional: true },
+  { formNo: 18, formCode: 'CIT_SHARE_TRANSFER', title: '股份轉讓通報表', taxType: 'cit', optional: true },
 ];
 
 export function getFormItem(formCode: SettlementReportId): FormListItem {
@@ -120,10 +121,12 @@ export interface FormApplicableContext {
  * 該文件對此組織型態是否需要：
  * - 股東名簿：不是逐頁核對的文件（公司改成上傳檔案）
  * - 前一年度未分配盈餘申報書：只有公司才有；開帳年度的前一年就是設立年度時沒有前一年度可申報，不顯示；獨資、合夥不用
+ * - 股份轉讓通報表：只有股份有限公司與合夥商號要
  * - 其他營所稅文件（含基本稅額申報表）：各組織型態都要
  */
 export function isFormApplicable(formCode: SettlementReportId, orgType: OrgType, ctx: FormApplicableContext = {}): boolean {
   if (formCode === 'CIT_SHAREHOLDERS') return false;
+  if (formCode === 'CIT_SHARE_TRANSFER') return orgType === 'share' || orgType === 'partnership';
   if (formCode === 'CIT_UE') {
     if (isSoleOrPartnership(orgType)) return false;
     return !(ctx.openYear != null && ctx.establishYear != null && ctx.establishYear === ctx.openYear - 1);
