@@ -8,6 +8,11 @@ import Stepper from '@/components/ui/Stepper';
 export function InitializationHeader() {
   const { state, dispatch } = useInitialization();
   const stepIndex = getStepperIndex(state);
+  const reachedIndex = getStepperIndex({
+    currentStep: state.maxVisited.step,
+    currentReportIndex: state.maxVisited.reportIndex,
+    reportPages: state.reportPages,
+  });
 
   // 只能點走到過的位置（含往回）；還沒走到的頁要一頁頁按「下一頁」過去，不然會略過
   // 步驟 2／4／7 在「下一頁」時做的資料交接（見 canGoToStepGroup 與 getStepEntry 的說明）
@@ -20,9 +25,10 @@ export function InitializationHeader() {
       <Stepper
         steps={INITIALIZATION_STEPPER_ITEMS}
         currentIndex={stepIndex}
+        reachedIndex={reachedIndex}
         canGoTo={canGoTo}
         onStepClick={index => dispatch({ type: 'GO_TO_STEP', payload: getStepEntry(index, state) })}
-        className='nav:w-[600px]'
+        className='nav:w-[800px]'
       />
     </header>
   );

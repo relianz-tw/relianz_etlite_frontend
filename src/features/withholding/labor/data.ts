@@ -3,7 +3,7 @@ import type { LaborNationalityCode, LaborRecord, LaborServiceType } from './type
 
 export const SERVICE_TYPE_OPTIONS: { value: LaborServiceType; label: string; hint: string }[] = [
   { value: '50', label: '兼職／臨時人員（50）', hint: '例：一般約聘員工或臨時人員，固定薪資員工無需填寫勞報單' },
-  { value: '9A', label: '專業服務（9A）', hint: '例：建築師、律師、代書、專利代理人、會計師、土木技師、工匠等專業人士服務' },
+  { value: '9A', label: '執行業務（9A）', hint: '例：建築師、律師、代書、專利代理人、會計師、土木技師、工匠等專業人士服務' },
   { value: '9B', label: '稿費（9B）', hint: '例：演講講師稿費、版稅、樂譜、作曲、編劇、漫畫' },
 ];
 

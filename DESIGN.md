@@ -769,16 +769,19 @@ Flow Stepper 標示「跨頁面步驟」的整體進度，兩者用途不同、�
 ```
 容器（桌機 ≥ nav 1000px）：flex items-center justify-center，步驟間以連接線相連
 連接線：h-px flex-1
+  走到過（目前步驟之後、最遠步驟之前）：bg #005FA2/30
   未達：bg #9AA7B9/40（neutral-blue-gray）
   已完成（左側步驟已完成時）：bg #005FA2（brand-blue）
 
 圓點：h-8 w-8 rounded-full flex items-center justify-center，置中數字或勾勾圖示
   已完成：bg #005FA2（brand-blue）、icon Check（lucide-react，size 16）白色、無邊框
   當前：bg #FFFFFF、border 2px #005FA2（brand-blue）、文字 #005FA2、font-semibold
+  走到過（往回看時，目前步驟之後到最遠步驟）：bg #005FA2/15、icon Check 色 #005FA2、無邊框，
+    滑過時 bg #005FA2/25
   未達：bg #FFFFFF、border 1px #9AA7B9/50（neutral-blue-gray）、文字 #9AA7B9
 
 步驟文字：Noto Sans TC 13px，圓點下方 8px（gap-2）
-  已完成／當前：#3A3830（neutral-dark）
+  已完成／走到過／當前：#3A3830（neutral-dark）
   未達：#9AA7B9（neutral-blue-gray）
 
 可點擊（由流程自己決定，見 canGoTo）：圓點與文字包成一顆 button，cursor-pointer，
