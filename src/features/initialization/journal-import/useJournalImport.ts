@@ -1,12 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { BankAccountRecord } from '@/features/settings/data';
+import type { SubjectOption } from '@/components/ui/SubjectSelect';
 import { analyzeVoucher } from './analyze';
-import { matchBankAccount } from './checks';
+import { findMappingProblems, resolveFieldMapping } from './checks';
 import { buildMockImport } from './mockData';
 import { IMPORT_STAGES, PARSE_STAGES, runMockProgress, type ProgressState } from './progress';
-import { PENDING_OPTION_ID, type AnalyzedVoucher, type ColumnRole, type JournalImportDraft, type VoucherFix, type VoucherKind } from './types';
+import type { AnalyzedVoucher, JournalImportDraft, SystemField, VoucherFix, VoucherKind } from './types';
 
 export type ImportStage = 'upload' | 'review' | 'confirm';
 export type AsyncStatus = 'idle' | 'busy' | 'done' | 'error';
@@ -16,7 +16,7 @@ function isInPeriod(voucher: AnalyzedVoucher, baseDate: string): boolean {
   return voucher.date === '' || voucher.date >= baseDate;
 }
 
-/** 缺漏比例超過這個值就建議使用者重新取得檔案，而不是逐張略過 */
+/** 缺漏比例超過這個值就建議使用者重新取得檔案，而不是逐張補資料 */
 const HIGH_ISSUE_RATE = 0.1;
 
 /**
@@ -29,19 +29,16 @@ interface UseJournalImportOptions {
   baseDate: string;
   /** 公司設立日（YYYY-MM-DD），沒填為空字串 */
   openDate: string;
-  /** 上一步建立的銀行帳戶，用來對應原檔的銀行存款科目 */
-  bankAccounts: BankAccountRecord[];
   /** 草稿裡已存的進度（來自精靈 state，換裝置、重新整理都在） */
   saved: JournalImportDraft;
   /** 進度有變動就寫回精靈 state，由精靈的自動儲存送進草稿 API */
   save: (patch: Partial<JournalImportDraft>) => void;
 }
 
-export function useJournalImport({ baseDate, openDate, bankAccounts, saved, save }: UseJournalImportOptions) {
-  // 使用者的選擇都直接存在草稿裡：columnChoices（欄位用途，key 為原檔表頭）、answers（科目問題，key 為科目代號）、
-  // bankChoices（手動選的銀行帳戶，key 為原檔銀行存款科目代號；沒選過的用自動比對）
-  const { stage, file, columnChoices, answers, bankChoices, fixes } = saved;
-  const skipped = useMemo(() => new Set(saved.skipped), [saved.skipped]);
+export function useJournalImport({ baseDate, openDate, saved, save }: UseJournalImportOptions) {
+  // 使用者的選擇都直接存在草稿裡：fieldMapping（欄位對應）、subjectChoices（手動選的科目，key 為原檔科目代號），
+  // 沒改過的部分一律用系統辨識／推薦的結果
+  const { stage, file, fieldMapping, subjectChoices, fixes } = saved;
   const [uploading, setUploading] = useState(false);
   const parseStatus: AsyncStatus = uploading ? 'busy' : file ? 'done' : 'idle';
   // mock 階段傳票由檔名與大小重建；正式版改成用批次 id 向後端取
@@ -64,27 +61,25 @@ export function useJournalImport({ baseDate, openDate, bankAccounts, saved, save
   const inPeriod = useMemo(() => analyzed.filter(v => isInPeriod(v, baseDate)), [analyzed, baseDate]);
   const outOfPeriodCount = analyzed.length - inPeriod.length;
 
-  const unsureColumns = useMemo(() => (parsed ? parsed.columns.filter(c => c.role === null) : []), [parsed]);
-  const columnsResolved = unsureColumns.every(c => columnChoices[c.header]);
+  /** 實際生效的欄位對應（系統欄位 → 檔案表頭）：使用者改過的優先，沒改的用系統辨識 */
+  const mapping = useMemo(() => resolveFieldMapping(parsed?.columns ?? [], fieldMapping), [parsed, fieldMapping]);
+  const mappingProblems = useMemo(() => findMappingProblems(mapping), [mapping]);
+  const columnsResolved = mappingProblems.missing.length === 0 && mappingProblems.duplicated.size === 0;
 
+  // 有問題的傳票不能略過，必須逐張補齊後才算處理完
   const issues = useMemo(() => inPeriod.filter(v => v.issue), [inPeriod]);
-  const unresolvedIssues = useMemo(() => issues.filter(v => !skipped.has(v.id)), [issues, skipped]);
   const importable = useMemo(() => inPeriod.filter(v => !v.issue), [inPeriod]);
 
-  const pendingQuestions = useMemo(() => (parsed ? parsed.questions.filter(q => !answers[q.subjectCode]) : []), [parsed, answers]);
-
-  /** 原檔每個銀行存款科目要歸到哪個銀行帳戶：先看使用者選的，再看自動比對；auto 表示是系統比對出來且使用者沒改過 */
-  const bankRows = useMemo(
+  /** 原檔每個科目要對應到哪個系統科目：先看使用者選的，再看系統推薦；picked 表示使用者手動選過（沒選過且有推薦時畫面標示為系統帶入） */
+  const subjectRows = useMemo(
     () =>
-      (parsed?.bankSubjects ?? []).map(subject => {
-        const chosenId = bankChoices[subject.code];
-        const auto = chosenId === undefined ? matchBankAccount(subject.name, bankAccounts) : null;
-        const account = chosenId !== undefined ? (bankAccounts.find(a => a.id === chosenId) ?? null) : auto;
-        return { subject, account, auto: auto !== null };
+      (parsed?.subjects ?? []).map(subject => {
+        const chosen = subjectChoices[subject.code];
+        return { subject, value: chosen ?? subject.suggestion, picked: chosen !== undefined };
       }),
-    [parsed, bankChoices, bankAccounts],
+    [parsed, subjectChoices],
   );
-  const unmappedBankCount = bankRows.filter(row => !row.account).length;
+  const unmappedSubjectCount = subjectRows.filter(row => !row.value).length;
 
   const countByKind = useMemo(() => {
     const counts: Record<VoucherKind, number> = { sales: 0, purchase: 0, bank: 0, other: 0 };
@@ -99,7 +94,7 @@ export function useJournalImport({ baseDate, openDate, bankAccounts, saved, save
       setUploading(true);
       setImportStatus('idle');
       // 換檔就清掉舊檔的所有選擇
-      save({ file: null, stage: 'upload', columnChoices: {}, skipped: [], fixes: {}, answers: {}, bankChoices: {} });
+      save({ file: null, stage: 'upload', fieldMapping: {}, fixes: {}, subjectChoices: {} });
       cancelProgress.current = runMockProgress(PARSE_STAGES, setProgress, () => {
         save({ file: { name: picked.name, size: picked.size } });
         setUploading(false);
@@ -110,29 +105,16 @@ export function useJournalImport({ baseDate, openDate, bankAccounts, saved, save
   );
 
   const removeFile = useCallback(() => {
-    save({ file: null, stage: 'upload', columnChoices: {}, skipped: [], fixes: {}, answers: {}, bankChoices: {} });
+    save({ file: null, stage: 'upload', fieldMapping: {}, fixes: {}, subjectChoices: {} });
   }, [save]);
 
-  const chooseBankAccount = useCallback((subjectCode: string, accountId: string) => save({ bankChoices: { ...bankChoices, [subjectCode]: accountId } }), [save, bankChoices]);
+  /** 指定系統欄位對應到哪個檔案欄位（空字串 = 不對應） */
+  const chooseField = useCallback((field: SystemField, header: string) => save({ fieldMapping: { ...fieldMapping, [field]: header } }), [save, fieldMapping]);
 
-  const chooseColumn = useCallback((header: string, role: ColumnRole) => save({ columnChoices: { ...columnChoices, [header]: role } }), [save, columnChoices]);
-
-  const skipVoucher = useCallback((id: string) => save({ skipped: [...saved.skipped, id] }), [save, saved.skipped]);
-  const skipAllIssues = useCallback(() => save({ skipped: issues.map(v => v.id) }), [save, issues]);
   const fixVoucher = useCallback((id: string, fix: VoucherFix) => save({ fixes: { ...fixes, [id]: fix } }), [save, fixes]);
   const restoreFixed = useCallback(() => save({ fixes: {} }), [save]);
-  const restoreSkipped = useCallback(() => save({ skipped: [] }), [save]);
 
-  const answerQuestion = useCallback((subjectCode: string, optionId: string) => save({ answers: { ...answers, [subjectCode]: optionId } }), [save, answers]);
-  /** 全部採用系統建議：沒有建議的題目歸入待分類，不卡住 */
-  const acceptAllSuggestions = useCallback(() => {
-    if (!parsed) return;
-    const next = { ...answers };
-    parsed.questions.forEach(q => {
-      if (!next[q.subjectCode]) next[q.subjectCode] = q.options.find(o => o.suggested)?.id ?? PENDING_OPTION_ID;
-    });
-    save({ answers: next });
-  }, [parsed, answers, save]);
+  const chooseSubject = useCallback((fileCode: string, subject: SubjectOption) => save({ subjectChoices: { ...subjectChoices, [fileCode]: subject } }), [save, subjectChoices]);
 
   /** 回傳 Promise，完成後由呼叫端決定要不要前往下一個精靈步驟 */
   const confirmImport = useCallback(() => {
@@ -153,18 +135,14 @@ export function useJournalImport({ baseDate, openDate, bankAccounts, saved, save
     parsed,
     uploadFile,
     removeFile,
-    unsureColumns,
-    columnChoices,
+    fieldMapping,
+    mapping,
+    mappingProblems,
     columnsResolved,
-    chooseColumn,
+    chooseField,
     inPeriodCount: inPeriod.length,
     outOfPeriodCount,
     issues,
-    unresolvedIssues,
-    skipped,
-    skipVoucher,
-    skipAllIssues,
-    restoreSkipped,
     fixVoucher,
     restoreFixed,
     fixedCount: Object.keys(fixes).length,
@@ -173,13 +151,9 @@ export function useJournalImport({ baseDate, openDate, bankAccounts, saved, save
     highIssueRate: inPeriod.length > 0 && issues.length / inPeriod.length > HIGH_ISSUE_RATE,
     importable,
     countByKind,
-    bankRows,
-    unmappedBankCount,
-    chooseBankAccount,
-    answers,
-    pendingQuestions,
-    answerQuestion,
-    acceptAllSuggestions,
+    subjectRows,
+    unmappedSubjectCount,
+    chooseSubject,
     importStatus,
     progress,
     confirmImport,

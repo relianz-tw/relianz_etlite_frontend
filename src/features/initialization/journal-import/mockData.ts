@@ -1,4 +1,4 @@
-import { PENDING_OPTION_ID, type DetectedColumn, type ImportVoucher, type JournalLine, type ParsedImport, type SubjectQuestion } from './types';
+import type { DetectedColumn, FileSubject, ImportVoucher, JournalLine, ParsedImport } from './types';
 
 /**
  * TODO: 整份是假資料，後端匯入 API 上線後由 useJournalImport 改打 API，本檔連同呼叫處一起刪除。
@@ -29,27 +29,13 @@ export const MOCK_SUBJECT_NAMES: Record<string, string> = {
 /** 銀行存款科目（子科目）代號：有這些科目的傳票歸為銀行交易 */
 const BANK_CODES = new Set(['111201', '111202']);
 
-/** 沒把握的科目，改用白話題問使用者（選項附對應科目，永遠有「待分類」） */
-const QUESTIONS: SubjectQuestion[] = [
-  {
-    subjectCode: '6350',
-    subjectName: '交際費',
-    options: [
-      { id: 'entertain', label: '客戶應酬、餽贈', hint: '對應科目：交際費', suggested: true },
-      { id: 'meal', label: '員工餐點、聚餐', hint: '對應科目：伙食費' },
-      { id: PENDING_OPTION_ID, label: '暫不確定，先歸入「待分類」', hint: '之後可於日記帳頁調整' },
-    ],
-  },
-  {
-    subjectCode: '6390',
-    subjectName: '雜項支出',
-    options: [
-      { id: 'stationery', label: '辦公文具、耗材', hint: '對應科目：文具用品', suggested: true },
-      { id: 'misc', label: '其他日常小額支出', hint: '對應科目：雜項費用' },
-      { id: PENDING_OPTION_ID, label: '暫不確定，先歸入「待分類」', hint: '之後可於日記帳頁調整' },
-    ],
-  },
-];
+/** 系統沒把握的科目代號：推薦仍會預填，但畫面上標示「請確認」 */
+const UNSURE_CODES = new Set(['6350', '6390']);
+
+/** 示意的系統推薦科目（原檔代號 → 系統科目名稱）；沒列的就沿用原檔名稱。銀行存款科目不推薦，要使用者選上一步建立的子科目 */
+const SUGGESTED_NAMES: Record<string, string> = {
+  '6390': '雜項費用',
+};
 
 const COLUMNS: DetectedColumn[] = [
   { header: '年度', samples: ['115', '115', '115'], role: 'ignore' },
@@ -137,17 +123,26 @@ function buildVouchers(): ImportVoucher[] {
 
 export function buildMockImport(fileName: string, fileSize: number): ParsedImport {
   const vouchers = buildVouchers();
-  const usedCodes = new Set(vouchers.flatMap(v => v.lines.map(l => l.subjectCode)));
-  const pendingCodes = new Set(QUESTIONS.map(q => q.subjectCode));
+  const usedCodes = [...new Set(vouchers.flatMap(v => v.lines.map(l => l.subjectCode)))].sort();
   const mb = fileSize / (1024 * 1024);
+  // TODO: 正式版推薦科目由後端依原檔科目回傳（含銀行存款該對到哪個子科目）；這裡只是示意
+  const subjects: FileSubject[] = usedCodes.map(code => {
+    const name = MOCK_SUBJECT_NAMES[code];
+    const isBank = BANK_CODES.has(code);
+    return {
+      code,
+      name,
+      isBank,
+      suggestion: isBank ? null : { subjectCode: code, name: SUGGESTED_NAMES[code] ?? name },
+      unsure: isBank || UNSURE_CODES.has(code),
+    };
+  });
   return {
     fileName,
     fileSizeLabel: mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(1, Math.round(fileSize / 1024))} KB`,
     columns: COLUMNS,
     vouchers,
-    questions: QUESTIONS.filter(q => usedCodes.has(q.subjectCode)),
-    autoMappedSubjectCount: [...usedCodes].filter(code => !pendingCodes.has(code)).length,
-    bankSubjects: [...usedCodes].filter(code => BANK_CODES.has(code)).map(code => ({ code, name: MOCK_SUBJECT_NAMES[code] })),
+    subjects,
   };
 }
 

@@ -1,3 +1,5 @@
+import type { SubjectOption } from '@/components/ui/SubjectSelect';
+
 /** 日記帳匯入的資料型別。目前資料來自 mockData.ts，後端匯入 API 上線後改由 hook 取得，型別維持不動 */
 
 /** 檔案中的一列明細：金額一律為正，借貸方向由 side 表示（對應樣本檔的「借/貸」欄：1 借、2 貸） */
@@ -33,41 +35,35 @@ export interface AnalyzedVoucher extends ImportVoucher {
   issue: VoucherIssue | null;
 }
 
-/** 檔案欄位在系統裡的用途；ignore 表示不匯入 */
-export type ColumnRole = 'voucherNo' | 'date' | 'subject' | 'summary' | 'drcr' | 'amount' | 'counterparty' | 'taxAmount' | 'voucherType' | 'ignore';
+/** 系統端的匯入欄位：使用者要把檔案的哪一欄對應到這裡 */
+export type SystemField = 'voucherNo' | 'date' | 'subject' | 'summary' | 'drcr' | 'amount' | 'counterparty' | 'taxAmount' | 'voucherType';
+
+/** 檔案欄位辨識出的用途；ignore 表示系統判斷這欄不需要匯入 */
+export type ColumnRole = SystemField | 'ignore';
 
 export interface DetectedColumn {
   /** 原檔表頭 */
   header: string;
   samples: string[];
-  /** 系統辨識出的用途；null 表示無法判斷，需使用者指定 */
+  /** 系統辨識出的用途；null 表示無法判斷 */
   role: ColumnRole | null;
 }
 
-/** 系統沒把握的科目：用白話題讓使用者選用途，永遠有「待分類」可選，不會卡住 */
-export interface SubjectQuestion {
-  subjectCode: string;
-  /** 原檔科目的白話名稱 */
-  subjectName: string;
-  options: SubjectQuestionOption[];
-}
+/** 欄位對應：系統欄位 → 檔案表頭（空字串表示不對應）。只存使用者改過的，沒改的用系統辨識結果 */
+export type FieldMapping = Partial<Record<SystemField, string>>;
 
-export interface SubjectQuestionOption {
-  id: string;
-  label: string;
-  /** 對應到的系統科目說明，例如「對應科目：交際費」 */
-  hint: string;
-  /** 系統建議的選項 */
-  suggested?: boolean;
-}
-
-/** 「待分類」選項的固定 id：使用者不確定時選它，匯入後歸入待分類科目，之後可再調整 */
-export const PENDING_OPTION_ID = 'pending';
-
-/** 原檔的銀行存款子科目，如 111201「銀行存款 國泰內科 營運用」 */
-export interface BankSubject {
+/** 原檔用到的一個會計科目（含銀行存款子科目），要對應到系統的會計科目 */
+export interface FileSubject {
+  /** 原檔科目代號 */
   code: string;
+  /** 原檔科目名稱 */
   name: string;
+  /** 是否為銀行存款科目：要對應到上一步建立銀行帳戶時長出的「銀行存款」子科目 */
+  isBank: boolean;
+  /** 系統推薦的對應科目；null 表示沒有推薦，需使用者自行選擇 */
+  suggestion: SubjectOption | null;
+  /** 系統對推薦沒把握，畫面上標示「請確認」 */
+  unsure: boolean;
 }
 
 /**
@@ -79,23 +75,19 @@ export interface BankSubject {
 export interface JournalImportDraft {
   stage: 'upload' | 'review' | 'confirm';
   file: { name: string; size: number } | null;
-  columnChoices: Record<string, ColumnRole>;
-  /** 略過的傳票（AnalyzedVoucher.id） */
-  skipped: string[];
+  fieldMapping: FieldMapping;
   /** 手動補資料的結果，key 為 AnalyzedVoucher.id */
   fixes: Record<string, VoucherFix>;
-  answers: Record<string, string>;
-  bankChoices: Record<string, string>;
+  /** 使用者手動選的對應科目，key 為原檔科目代號；沒選過的用系統推薦 */
+  subjectChoices: Record<string, SubjectOption>;
 }
 
 export const EMPTY_JOURNAL_IMPORT_DRAFT: JournalImportDraft = {
   stage: 'upload',
   file: null,
-  columnChoices: {},
-  skipped: [],
+  fieldMapping: {},
   fixes: {},
-  answers: {},
-  bankChoices: {},
+  subjectChoices: {},
 };
 
 export interface ParsedImport {
@@ -103,9 +95,6 @@ export interface ParsedImport {
   fileSizeLabel: string;
   columns: DetectedColumn[];
   vouchers: ImportVoucher[];
-  questions: SubjectQuestion[];
-  /** 已由系統自動對應的科目數（不含待確認） */
-  autoMappedSubjectCount: number;
-  /** 原檔裡的銀行存款科目（需新建子科目，名稱沿用原檔），要對應到開帳時建立的銀行帳戶 */
-  bankSubjects: BankSubject[];
+  /** 原檔用到的所有科目（含銀行存款），全部都要對應到系統科目 */
+  subjects: FileSubject[];
 }

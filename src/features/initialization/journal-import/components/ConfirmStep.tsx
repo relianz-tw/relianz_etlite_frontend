@@ -101,13 +101,11 @@ export function ConfirmStep({ controller }: { controller: JournalImportControlle
     return groups;
   }, [importable]);
 
-  const bankRows = controller.bankRows;
-
   return (
     <>
       <SectionCard title='確認匯入後，系統將寫入以下資料'>
         <p className='text-sm leading-relaxed text-neutral-dark'>
-          共 <strong>{importable.length.toLocaleString()} 張傳票</strong>，已略過的有問題傳票不會匯入。<strong>按下「確認匯入」前，資料尚未寫入</strong>，可先檢視。
+          共 <strong>{importable.length.toLocaleString()} 張傳票</strong>。<strong>按下「確認匯入」前，資料尚未寫入</strong>，可先檢視。
         </p>
       </SectionCard>
 
@@ -130,17 +128,6 @@ export function ConfirmStep({ controller }: { controller: JournalImportControlle
 
       <Group title='僅記入日記帳的傳票' count={countByKind.other} unit='張' description='如折舊等內部分錄，不列入銷項、進項，但會納入報表'>
         <VoucherTable vouchers={byKind.other} />
-      </Group>
-
-      <Group title='新增子科目' count={bankRows.length} unit='個' description='銀行存款依帳戶建立子科目，名稱沿用原檔'>
-        <ul className='flex flex-col gap-1.5 text-sm text-neutral-dark'>
-          {bankRows.map(({ subject, account }) => (
-            <li key={subject.code}>
-              {subject.code} {subject.name}
-              <span className='text-neutral-mid'> → {account ? `${account.nickname}（${account.bankName} ${account.accountNumber}）` : '尚未對應銀行帳戶'}</span>
-            </li>
-          ))}
-        </ul>
       </Group>
 
       <div className='rounded-md bg-surface-cream p-4'>

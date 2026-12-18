@@ -5,7 +5,6 @@ import Button from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 import { Check } from 'lucide-react';
 import { useCallback, useEffect } from 'react';
-import { useBankAccounts } from '@/features/settings/useBankAccounts';
 import { useInitialization } from '../state/InitializationContext';
 import { ConfirmStep } from './components/ConfirmStep';
 import { StageProgress } from './components/StageProgress';
@@ -74,10 +73,9 @@ export function JournalImportPage() {
   const { state, dispatch } = useInitialization();
   // 開帳基準日在「營運狀況」步驟必填，走到這一步一定有值
   const baseDate = state.openingBalance.baseDate;
-  const { accounts: bankAccounts } = useBankAccounts();
   const save = useCallback((patch: Partial<JournalImportDraft>) => dispatch({ type: 'SET_JOURNAL_IMPORT', payload: patch }), [dispatch]);
-  const controller = useJournalImport({ baseDate, openDate: state.company.openDate, bankAccounts, saved: state.journalImport, save });
-  const { stage, setStage, parseStatus, parsed, columnsResolved, inPeriodCount, unresolvedIssues, pendingQuestions, unmappedBankCount, importStatus, confirmImport } = controller;
+  const controller = useJournalImport({ baseDate, openDate: state.company.openDate, saved: state.journalImport, save });
+  const { stage, setStage, parseStatus, parsed, columnsResolved, inPeriodCount, issues, unmappedSubjectCount, importStatus, confirmImport } = controller;
 
   // 子步驟切換時捲回頂部（外層的 initialization-client 只在精靈步驟變動時處理）
   useEffect(() => {
@@ -105,12 +103,12 @@ export function JournalImportPage() {
     if (stage === 'upload') {
       if (parseStatus === 'busy') return '辨識中，請稍候';
       if (!parsed) return '請先上傳日記帳檔案，沒有日記帳可按右上角「跳過此步驟」';
-      if (!columnsResolved) return '請先指定上方標示的欄位用途';
+      if (!columnsResolved) return '請先完成欄位對應：必填欄位都要對應，且同一個檔案欄位不能對應到兩處';
       if (inPeriodCount === 0) return '檔案內沒有開帳基準日之後的資料，沒有可匯入的內容';
     }
     if (stage === 'review') {
-      const todo = (unresolvedIssues.length > 0 ? 1 : 0) + (pendingQuestions.length > 0 ? 1 : 0) + (unmappedBankCount > 0 ? 1 : 0);
-      if (todo > 0) return `尚有 ${todo} 項待處理`;
+      const todo = (issues.length > 0 ? 1 : 0) + (unmappedSubjectCount > 0 ? 1 : 0);
+      if (todo > 0) return `尚有 ${todo} 項待處理：${[issues.length > 0 && '問題傳票需補齊', unmappedSubjectCount > 0 && '科目需對應'].filter(Boolean).join('、')}`;
     }
     return undefined;
   };
@@ -141,7 +139,7 @@ export function JournalImportPage() {
 
       {controller.progress && <StageProgress title={importing ? '正在匯入帳簿' : '正在辨識檔案'} progress={controller.progress} />}
       {stage === 'upload' && <UploadStep controller={controller} baseDate={baseDate} openYear={state.openYear} />}
-      {stage === 'review' && <ReviewStep controller={controller} bankAccounts={bankAccounts} onAddBankAccount={() => dispatch({ type: 'PREV_STEP' })} />}
+      {stage === 'review' && <ReviewStep controller={controller} onAddBankAccount={() => dispatch({ type: 'PREV_STEP' })} />}
       {stage === 'confirm' && <ConfirmStep controller={controller} />}
     </>
   );

@@ -1,15 +1,13 @@
 'use client';
 
 import ImportDropSection from '@/components/ImportDropSection';
-import Label from '@/components/ui/Label';
 import SectionCard from '@/components/ui/SectionCard';
-import Select from '@/components/ui/Select';
 import { formatYyyymmddRoc } from '@/lib/utils';
 import { CircleCheck, TriangleAlert } from 'lucide-react';
 import { useMemo } from 'react';
-import { rocYearsOf } from '../checks';
+import { SYSTEM_FIELDS, rocYearsOf } from '../checks';
 import type { JournalImportController } from '../useJournalImport';
-import type { ColumnRole } from '../types';
+import { FieldMappingCard } from './FieldMappingCard';
 
 interface UploadStepProps {
   controller: JournalImportController;
@@ -18,14 +16,6 @@ interface UploadStepProps {
   /** 開帳年度（民國年），尚未選時為 null */
   openYear: number | null;
 }
-
-/** 系統沒把握的欄位可以選的用途 */
-const UNSURE_ROLE_OPTIONS: { value: ColumnRole; label: string }[] = [
-  { value: 'ignore', label: '不匯入' },
-  { value: 'counterparty', label: '往來對象代號' },
-  { value: 'voucherType', label: '傳票種類' },
-  { value: 'taxAmount', label: '稅額' },
-];
 
 function ResultRow({ label, children, ok = true }: { label: string; children: React.ReactNode; ok?: boolean }) {
   const Icon = ok ? CircleCheck : TriangleAlert;
@@ -40,7 +30,7 @@ function ResultRow({ label, children, ok = true }: { label: string; children: Re
 
 /** 步驟一：上傳檔案、看辨識結果；系統看不懂的欄位在這裡請使用者指定用途 */
 export function UploadStep({ controller, baseDate, openYear }: UploadStepProps) {
-  const { parsed, parseStatus, uploadFile, removeFile, unsureColumns, columnChoices, chooseColumn, inPeriodCount, outOfPeriodCount } = controller;
+  const { parsed, parseStatus, uploadFile, removeFile, mapping, columnsResolved, inPeriodCount, outOfPeriodCount } = controller;
 
   const dateRange = useMemo(() => {
     const dates = parsed?.vouchers.map(v => v.date).filter(Boolean).sort() ?? [];
@@ -50,7 +40,7 @@ export function UploadStep({ controller, baseDate, openYear }: UploadStepProps) 
   const fileYears = useMemo(() => rocYearsOf(parsed?.vouchers.map(v => v.date).filter(Boolean) ?? []), [parsed]);
   const yearMismatch = openYear !== null && fileYears.length > 0 && !fileYears.includes(openYear);
   const lineCount = parsed?.vouchers.reduce((sum, v) => sum + v.lines.length, 0) ?? 0;
-  const recognizedCount = parsed ? parsed.columns.filter(c => c.role !== null).length : 0;
+  const mappedCount = SYSTEM_FIELDS.filter(f => mapping[f.id]).length;
 
   return (
     <>
@@ -83,47 +73,14 @@ export function UploadStep({ controller, baseDate, openYear }: UploadStepProps) 
                 檔案年度為民國 {fileYears.join('、')} 年，不包含開帳年度 {openYear} 年，請確認是否上傳正確的檔案
               </ResultRow>
             )}
-            <ResultRow label='欄位辨識' ok={unsureColumns.length === 0}>
-              {parsed.columns.length} 個欄位中，{recognizedCount} 個已辨識{unsureColumns.length > 0 ? `，${unsureColumns.length} 個需確認` : ''}
+            <ResultRow label='欄位對應' ok={columnsResolved}>
+              {SYSTEM_FIELDS.length} 個系統欄位中，{mappedCount} 個已對應{columnsResolved ? '' : '，請見下方欄位對應'}
             </ResultRow>
           </div>
         </SectionCard>
       )}
 
-      {parsed && unsureColumns.length > 0 && (
-        <SectionCard title={`請指定這 ${unsureColumns.length} 個欄位的用途`}>
-          <p className='text-[13px] leading-relaxed text-neutral-mid'>檔案中有欄位無法確定其用途，請指定對應的系統欄位；不需要的欄位可選擇「不匯入」。其餘欄位已自動辨識。</p>
-          {unsureColumns.map(column => (
-            <div key={column.header} className='grid grid-cols-1 gap-2 rounded-md bg-surface-off-white p-3 nav:grid-cols-[1fr_1.4fr_1fr] nav:items-center nav:gap-4'>
-              <div className='flex flex-col gap-0.5'>
-                <span className='text-sm font-semibold text-neutral-dark'>{column.header}</span>
-                <span className='text-xs text-semantic-warm-dark'>系統看不出用途，請您指定</span>
-              </div>
-              <div className='flex flex-col gap-0.5'>
-                <span className='text-xs text-neutral-mid'>內容範例</span>
-                <span className='truncate text-[13px] text-neutral-dark'>{column.samples.filter(Boolean).join('、') || '（此欄多為空白）'}</span>
-              </div>
-              <div className='flex flex-col gap-1'>
-                <Label>對應系統欄位</Label>
-                <Select
-                  widthClassName='w-full'
-                  value={columnChoices[column.header] ?? ''}
-                  onValueChange={value => chooseColumn(column.header, value as ColumnRole)}
-                >
-                  <option value='' disabled>
-                    請選擇
-                  </option>
-                  {UNSURE_ROLE_OPTIONS.map(option => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </Select>
-              </div>
-            </div>
-          ))}
-        </SectionCard>
-      )}
+      <FieldMappingCard controller={controller} />
 
       {parsed && (
         <div className='rounded-md bg-surface-cream p-4'>

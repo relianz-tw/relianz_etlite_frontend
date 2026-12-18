@@ -18,7 +18,7 @@ export function overallPercent({ current, stagePercent, stages }: ProgressState)
 }
 
 export const PARSE_STAGES = ['讀取檔案', '辨識欄位', '切分傳票', '檢查借貸平衡', '對應會計科目', '分類帳簿與銀行交易'];
-export const IMPORT_STAGES = ['建立子科目', '寫入日記帳', '寫入銷項與進項帳簿', '建立銀行交易'];
+export const IMPORT_STAGES = ['寫入日記帳', '寫入銷項與進項帳簿', '建立銀行交易'];
 
 /** 每個階段約這麼久（毫秒）與更新間隔，僅供假資料模擬 */
 const MOCK_STAGE_MS = 400;
