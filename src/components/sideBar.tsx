@@ -221,7 +221,11 @@ const Sidebar = ({
                                 {child.name}
                               </button>
                             ) : (
-                              <Link href={child.path!} className={childClassName}>
+                              <Link
+                                href={child.path!}
+                                title={child.restricted}
+                                className={`${childClassName}${child.restricted ? " border border-dashed border-neutral-blue-gray" : ""}`}
+                              >
                                 {child.icon === "plus" && <SquarePlus size={16} />}
                                 {child.name}
                               </Link>

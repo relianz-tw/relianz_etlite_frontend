@@ -7,6 +7,8 @@ export interface NavChildLink {
   /** 點擊時開啟彈窗而非導頁，與 path 二擇一 */
   action?: NavAction;
   icon?: 'plus';
+  /** 限定入口：只在特定條件才適用的功能，側欄以虛線框標示（見 DESIGN.md「限定入口項目」） */
+  restricted?: string;
 }
 
 export interface NavLink {
@@ -38,6 +40,7 @@ export const navLinks: NavLink[] = [
       { name: '薪資', path: '/withholding/salary' },
       { name: '勞報單', path: '/withholding/labor' },
       { name: '各類扣繳', path: '/withholding/other' },
+      { name: '盈餘分配', path: '/withholding/earnings-distribution', restricted: '限定入口：累計盈餘大於 0 時才需要分配' },
     ],
   },
   {
