@@ -224,11 +224,11 @@ export function PaperTable({ table }: { table: ReportPaperTableDef }) {
   const isCollapsible = (rowNo: string | number) => !TOTAL_ROW_NOS.includes(String(rowNo)) && !rowFilled(rowNo);
   const collapsedRows = fixedRows.filter(r => !isCollapsible(r.rowNo));
   // 整張表都沒填而被收合時，至少先露出第一列，使用者才看得到表長什麼樣；其餘照舊收起
-  const visibleRows = canCollapse && !open ? (collapsedRows.length > 0 ? collapsedRows : fixedRows.slice(0, 1)) : fixedRows;
+  const visibleRows = canCollapse && !open ? (collapsedRows.length > 0 || store.renderValue ? collapsedRows : fixedRows.slice(0, 1)) : fixedRows;
   const hiddenCount = fixedRows.length - visibleRows.length;
 
   const dataRows = gridRepeatable ? store.rows : [];
-  const showGrid = fixedRows.length > 0 || gridRepeatable;
+  const showGrid = (store.renderValue ? visibleRows.length : fixedRows.length) > 0 || gridRepeatable;
   if (!showGrid && !cardFallback) return null;
 
   // 合併列標題：rowGroup 相同且相鄰的列，第一列放群組格並 rowSpan
