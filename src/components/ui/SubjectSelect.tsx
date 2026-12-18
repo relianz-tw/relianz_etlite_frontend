@@ -20,6 +20,8 @@ export interface SubjectOption {
   name: string;
   /** 公司自訂子科目 uuid；選到子科目時才有值，送出 API 時對應 companyAccountingSubjectUuid（選填） */
   companyAccountingSubjectUuid?: string;
+  /** 選到銀行子科目時帶該銀行帳戶 uuid（見 SubjectChildDto.bankAccountUuid） */
+  bankAccountUuid?: string;
   /** 是否為固定資產折舊與減損科目，來自 OfficialSubjectDto.isFixedAssetDepreciationImpairment */
   isFixedAssetDepreciationImpairment?: boolean;
 }

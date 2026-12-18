@@ -49,6 +49,19 @@ const SCOPE_TO_USAGE_SCENARIO: Record<SubjectScope, SubjectUsageScenario> = {
   general: 0,
 };
 
+/** 銀行存款的公版父科目代號：日記帳匯入的銀行科目只能對應到它底下、已綁銀行帳戶的子科目 */
+const BANK_DEPOSIT_PARENT_CODE = '0201112';
+
+/** 只留下「銀行存款」父科目底下、已綁銀行帳戶的啟用子科目；沒有符合子科目的父科目整列拿掉 */
+function keepBankDepositChildren(subjects: OfficialSubjectDto[]): OfficialSubjectDto[] {
+  return subjects
+    .map((s) => ({
+      ...s,
+      children: s.children?.filter((c) => c.bankAccountUuid && (c.parentSubjectCode ?? c.subjectCode.split('-')[0]) === BANK_DEPOSIT_PARENT_CODE),
+    }))
+    .filter((s) => (s.children?.length ?? 0) > 0);
+}
+
 interface SubjectPickerProps {
   value: SubjectOption | null;
   onChange: (value: SubjectOption) => void;
@@ -70,6 +83,8 @@ interface SubjectPickerProps {
   /** 桌機是否改用「Modal 對話框內左滑面板」取代 Popover（需在 Modal 內使用，透過 ModalSurfaceContext 取得掛載點）；
    * 手機不受影響，仍為全螢幕選擇頁 */
   inDialog?: boolean;
+  /** 只列出「銀行存款」底下已綁銀行帳戶的子科目（日記帳匯入的銀行科目使用），並預設顯示完整科目表頁籤 */
+  bankDepositChildrenOnly?: boolean;
 }
 
 /**
@@ -87,6 +102,7 @@ export default function SubjectPicker({
   title = '選擇會計科目',
   aiPicked = false,
   inDialog = false,
+  bankDepositChildrenOnly = false,
   buyOrSell,
   isFixedAssetDepreciationImpairment,
 }: SubjectPickerProps) {
@@ -97,7 +113,7 @@ export default function SubjectPicker({
   const [open, setOpen] = useState(false);
   // Dialog 內左滑面板的滑入動畫：掛載後下一輪 frame 才轉為 true，觸發 translate-x 過渡
   const [entered, setEntered] = useState(false);
-  const [tab, setTab] = useState<SubjectPickerTab>('frequent');
+  const [tab, setTab] = useState<SubjectPickerTab>(bankDepositChildrenOnly ? 'all' : 'frequent');
   const [query, setQuery] = useState('');
 
   const [basic, setBasic] = useState<OfficialSubjectDto[]>([]);
@@ -149,8 +165,8 @@ export default function SubjectPicker({
       listSubjectUsage(SCOPE_TO_USAGE_SCENARIO[scope]),
     ])
       .then(([basicList, allList, usageList]) => {
-        setBasic(basicList);
-        setAll(allList);
+        setBasic(bankDepositChildrenOnly ? keepBankDepositChildren(basicList) : basicList);
+        setAll(bankDepositChildrenOnly ? keepBankDepositChildren(allList) : allList);
         setFrequentNames(usageList.map((u) => u.subjectName));
         setLoaded(true);
       })
@@ -300,6 +316,7 @@ export default function SubjectPicker({
       subjectCode: child.subjectCode,
       name: child.name,
       companyAccountingSubjectUuid: child.uuid,
+      bankAccountUuid: child.bankAccountUuid || undefined,
       isFixedAssetDepreciationImpairment: subject.isFixedAssetDepreciationImpairment,
     });
     setPickedByAi(fromAi);

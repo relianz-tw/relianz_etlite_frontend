@@ -1,10 +1,17 @@
 import SectionCard from '@/components/ui/SectionCard';
 import { cn } from '@/lib/utils';
+import type { JobProgress } from '@/api/journalImportEvents';
 import { Check, Loader2 } from 'lucide-react';
-import { overallPercent, type ProgressState } from '../progress';
 
-/** 階段式處理進度：已完成打勾、進行中轉圈、尚未開始淡色 */
-export function StageProgress({ title, progress }: { title: string; progress: ProgressState }) {
+/** 整體完成百分比：後端有給就用後端的，沒有就用已完成階段加上目前階段的進度平均分配 */
+function overallPercent({ current, stagePercent, stages, overallPercent: fromServer }: JobProgress): number {
+  if (fromServer !== null) return Math.min(100, Math.max(0, Math.floor(fromServer)));
+  if (current >= stages.length) return 100;
+  return Math.floor(((current + stagePercent / 100) / stages.length) * 100);
+}
+
+/** 階段式處理進度：已完成打勾、進行中轉圈、尚未開始淡色；排隊中顯示前面還有幾個任務 */
+export function StageProgress({ title, progress }: { title: string; progress: JobProgress }) {
   const percent = overallPercent(progress);
   return (
     <SectionCard>
@@ -15,12 +22,13 @@ export function StageProgress({ title, progress }: { title: string; progress: Pr
       <div role='progressbar' aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className='h-2 overflow-hidden rounded-full bg-surface-off-white'>
         <div className='h-full rounded-full bg-brand-primary transition-[width] duration-100' style={{ width: `${percent}%` }} />
       </div>
+      {progress.queuePosition > 0 && <p className='text-[13px] text-neutral-mid'>前面還有 {progress.queuePosition} 個任務在處理，請稍候。</p>}
       <ol role='status' aria-live='polite' className='flex flex-col gap-2'>
         {progress.stages.map((label, index) => {
           const done = index < progress.current;
           const active = index === progress.current;
           return (
-            <li key={label} className={cn('flex items-center gap-2 text-sm', done || active ? 'text-neutral-dark' : 'text-neutral-mid')}>
+            <li key={`${index}-${label}`} className={cn('flex items-center gap-2 text-sm', done || active ? 'text-neutral-dark' : 'text-neutral-mid')}>
               {done ? <Check size={16} aria-hidden='true' className='text-semantic-success' /> : active ? <Loader2 size={16} aria-hidden='true' className='animate-spin text-brand-primary' /> : <span aria-hidden='true' className='size-4 rounded-full border border-neutral-blue-gray' />}
               {label}
               {active && <span className='ml-auto text-xs text-neutral-mid'>{progress.stagePercent}%</span>}
@@ -28,6 +36,13 @@ export function StageProgress({ title, progress }: { title: string; progress: Pr
           );
         })}
       </ol>
+      {progress.warnings.length > 0 && (
+        <ul className='flex flex-col gap-1 text-[13px] text-semantic-warm-dark'>
+          {progress.warnings.map((warning, index) => (
+            <li key={index}>{warning}</li>
+          ))}
+        </ul>
+      )}
     </SectionCard>
   );
 }

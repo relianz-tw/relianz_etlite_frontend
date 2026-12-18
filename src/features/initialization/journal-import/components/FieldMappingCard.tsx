@@ -14,16 +14,16 @@ const ROW_GRID = 'nav:grid nav:grid-cols-[minmax(0,1fr)_32px_minmax(0,1.3fr)] na
  * 系統已辨識的先帶入並標綠框，使用者改過就熄滅；必填欄位沒對應、或同一個檔案欄位被對到兩處，都不能進下一步。
  */
 export function FieldMappingCard({ controller }: { controller: JournalImportController }) {
-  const { parsed, fieldMapping, mapping, mappingProblems, chooseField } = controller;
-  if (!parsed) return null;
+  const { columns, mapping, detected, mappingProblems, chooseField } = controller;
+  if (columns.length === 0) return null;
 
-  const usedHeaders = new Set(Object.values(mapping).filter(Boolean));
-  const unusedColumns = parsed.columns.filter(c => !usedHeaders.has(c.header));
+  const usedIndexes = new Set(Object.values(mapping).filter(Boolean));
+  const unusedColumns = columns.filter(c => !usedIndexes.has(String(c.index)));
 
   return (
     <SectionCard title='欄位對應'>
       <p className='text-[13px] leading-relaxed text-neutral-mid'>
-        左邊是系統匯入需要的欄位，請在右邊選擇您檔案中對應的欄位。<strong className='text-semantic-success'>綠框</strong>是系統自動辨識的結果，請核對；標示「必填」的欄位一定要對應。
+        左邊是系統匯入需要的欄位，請在右邊選擇您檔案中對應的欄位。<strong className='text-semantic-success'>綠框</strong>是系統自動辨識的結果，請核對；標示「必填」的欄位一定要對應。金額有兩種寫法，擇一對應完整即可：「借／貸方向＋金額」，或「借方金額＋貸方金額」。
       </p>
 
       <div className={`hidden ${ROW_GRID}`}>
@@ -40,34 +40,37 @@ export function FieldMappingCard({ controller }: { controller: JournalImportCont
 
       <div className='flex flex-col gap-3'>
         {SYSTEM_FIELDS.map(field => {
-          const header = mapping[field.id];
-          const column = parsed.columns.find(c => c.header === header);
+          const value = mapping[field.id];
+          const column = columns.find(c => String(c.index) === value);
           const missing = mappingProblems.missing.includes(field.id);
+          const amountMissing = field.group === 'amount' && mappingProblems.amountIncomplete && !value;
           const duplicated = mappingProblems.duplicated.has(field.id);
-          // 使用者沒動過、且系統有辨識出來 → 標示為系統帶入
-          const autoFilled = fieldMapping[field.id] === undefined && header !== '';
+          // 目前的對應和系統辨識的一樣 → 標示為系統帶入；使用者改選就熄滅
+          const autoFilled = value !== '' && value === detected[field.id];
           return (
             <div key={field.id} className={`flex flex-col gap-2 rounded-md bg-surface-off-white p-3 ${ROW_GRID}`}>
               <div className='flex flex-col gap-0.5 border-l-[3px] border-brand-blue pl-3'>
                 <span className='flex items-center gap-2 text-sm font-semibold text-neutral-dark'>
                   {field.label}
                   {field.required && <span className='rounded-sm bg-semantic-error/10 px-1.5 py-0.5 text-xs font-semibold text-semantic-error'>必填</span>}
+                  {field.group === 'amount' && <span className='rounded-sm bg-semantic-error/10 px-1.5 py-0.5 text-xs font-semibold text-semantic-error'>金額二擇一</span>}
                 </span>
                 <span className='text-xs text-neutral-mid'>{field.hint}</span>
               </div>
               <ArrowLeft aria-hidden='true' size={18} className='hidden self-center text-neutral-mid nav:block' />
               <div className='flex flex-col gap-1'>
-                <Select widthClassName='w-full' value={header} aiFilled={autoFilled} onValueChange={value => chooseField(field.id, value)}>
+                <Select widthClassName='w-full' value={value} aiFilled={autoFilled} onValueChange={next => chooseField(field.id, next)}>
                   <option value='' disabled={field.required}>
                     {field.required ? '請選擇檔案欄位' : '不對應（不匯入）'}
                   </option>
-                  {parsed.columns.map(c => (
-                    <option key={c.header} value={c.header}>
-                      {c.header}
+                  {columns.map(c => (
+                    <option key={c.index} value={String(c.index)}>
+                      {c.header || `第 ${c.index + 1} 欄`}
                     </option>
                   ))}
                 </Select>
                 {column && <span className='truncate text-xs text-neutral-mid'>內容範例：{column.samples.filter(Boolean).join('、') || '（此欄多為空白）'}</span>}
+                {amountMissing && <span className='text-xs text-semantic-error'>金額請擇一寫法對應完整：「借／貸方向＋金額」或「借方金額＋貸方金額」</span>}
                 {missing && <span className='text-xs text-semantic-error'>必填欄位，請選擇對應的檔案欄位</span>}
                 {duplicated && <span className='text-xs text-semantic-error'>這個檔案欄位已對應到其他系統欄位，請改選</span>}
               </div>
@@ -78,7 +81,7 @@ export function FieldMappingCard({ controller }: { controller: JournalImportCont
 
       {unusedColumns.length > 0 && (
         <p className='text-[13px] leading-relaxed text-neutral-mid'>
-          檔案中未對應、不會匯入的欄位：<span className='text-neutral-dark'>{unusedColumns.map(c => c.header).join('、')}</span>
+          檔案中未對應、不會匯入的欄位：<span className='text-neutral-dark'>{unusedColumns.map(c => c.header || `第 ${c.index + 1} 欄`).join('、')}</span>
         </p>
       )}
     </SectionCard>

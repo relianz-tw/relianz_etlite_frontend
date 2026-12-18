@@ -640,8 +640,11 @@ export function initializationReducer(state: InitializationState, action: Initia
         payment: { ...initialState.payment, ...action.payload.payment },
         reportYears: { ...initialState.reportYears, ...action.payload.reportYears },
         vatChoices: { ...initialState.vatChoices, ...action.payload.vatChoices },
-        // 改版前的草稿沒有這個欄位
-        journalImport: { ...EMPTY_JOURNAL_IMPORT_DRAFT, ...action.payload.journalImport },
+        // 改版前的草稿沒有這個欄位；串接後端前的草稿還帶著檔名、欄位對應、補正等舊欄位，只取現在用的兩個
+        journalImport: {
+          stage: action.payload.journalImport?.stage ?? EMPTY_JOURNAL_IMPORT_DRAFT.stage,
+          batchId: action.payload.journalImport?.batchId ?? EMPTY_JOURNAL_IMPORT_DRAFT.batchId,
+        },
       };
     }
 

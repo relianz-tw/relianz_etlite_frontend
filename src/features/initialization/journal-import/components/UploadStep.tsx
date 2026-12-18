@@ -1,20 +1,20 @@
 'use client';
 
 import ImportDropSection from '@/components/ImportDropSection';
+import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import SectionCard from '@/components/ui/SectionCard';
-import { formatYyyymmddRoc } from '@/lib/utils';
 import { CircleCheck, TriangleAlert } from 'lucide-react';
-import { useMemo } from 'react';
-import { SYSTEM_FIELDS, rocYearsOf } from '../checks';
+import { useState } from 'react';
+import { SYSTEM_FIELDS } from '../checks';
 import type { JournalImportController } from '../useJournalImport';
 import { FieldMappingCard } from './FieldMappingCard';
 
-interface UploadStepProps {
-  controller: JournalImportController;
-  /** 開帳基準日（YYYY-MM-DD） */
-  baseDate: string;
-  /** 開帳年度（民國年），尚未選時為 null */
-  openYear: number | null;
+/** 後端單檔上限 100 MiB */
+const MAX_FILE_MB = 100;
+
+function sizeLabel(bytes: number): string {
+  const mb = bytes / (1024 * 1024);
+  return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
 function ResultRow({ label, children, ok = true }: { label: string; children: React.ReactNode; ok?: boolean }) {
@@ -29,50 +29,39 @@ function ResultRow({ label, children, ok = true }: { label: string; children: Re
 }
 
 /** 步驟一：上傳檔案、看辨識結果；系統看不懂的欄位在這裡請使用者指定用途 */
-export function UploadStep({ controller, baseDate, openYear }: UploadStepProps) {
-  const { parsed, parseStatus, uploadFile, removeFile, mapping, columnsResolved, inPeriodCount, outOfPeriodCount } = controller;
-
-  const dateRange = useMemo(() => {
-    const dates = parsed?.vouchers.map(v => v.date).filter(Boolean).sort() ?? [];
-    return dates.length ? `${formatYyyymmddRoc(dates[0])} – ${formatYyyymmddRoc(dates[dates.length - 1])}` : '';
-  }, [parsed]);
-
-  const fileYears = useMemo(() => rocYearsOf(parsed?.vouchers.map(v => v.date).filter(Boolean) ?? []), [parsed]);
-  const yearMismatch = openYear !== null && fileYears.length > 0 && !fileYears.includes(openYear);
-  const lineCount = parsed?.vouchers.reduce((sum, v) => sum + v.lines.length, 0) ?? 0;
+export function UploadStep({ controller }: { controller: JournalImportController }) {
+  const { batch, parseStatus, uploadFile, removeFile, mapping, columnsResolved } = controller;
   const mappedCount = SYSTEM_FIELDS.filter(f => mapping[f.id]).length;
+  // 已經有批次時再選檔：換檔會讓舊檔的欄位對應、補資料、科目選擇全部作廢，先請使用者確認
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  // 取消換檔時要讓上傳區回到沒選檔的狀態（它自己記著剛選的檔名），靠換 key 重建
+  const [dropKey, setDropKey] = useState(0);
+  const handleSelect = (file: File) => (batch ? setPendingFile(file) : uploadFile(file));
 
   return (
     <>
       <SectionCard title='上傳日記帳檔案'>
         <ImportDropSection
+          key={dropKey}
           title=''
-          hint='支援 PDF、Excel、CSV。格式不同也沒關係，系統會自動辨識欄位與內容。'
+          hint={`支援 Excel、CSV，單檔上限 ${MAX_FILE_MB}MB。格式不同也沒關係，系統會自動辨識欄位與內容。檔案較大時處理需要一些時間，上傳後可以離開此頁，回來會接續進度。`}
           accept='.pdf,.xlsx,.xls,.csv'
+          maxSizeMB={MAX_FILE_MB}
           // 沒有確認按鈕，不需要「匯入功能尚未開放」這類提示
           disabledHint=''
-          onFileSelect={uploadFile}
+          onFileSelect={handleSelect}
           onRemove={removeFile}
           status={parseStatus === 'busy' ? 'busy' : 'idle'}
         />
       </SectionCard>
 
-      {parsed && (
+      {batch && batch.columns && batch.columns.length > 0 && (
         <SectionCard title='辨識結果'>
           <div className='flex flex-col gap-3'>
             <ResultRow label='檔案'>
-              {parsed.fileName}
-              <span className='ml-2 text-xs font-normal text-neutral-mid'>{parsed.fileSizeLabel}</span>
+              {batch.fileName}
+              <span className='ml-2 text-xs font-normal text-neutral-mid'>{sizeLabel(batch.sizeBytes)}</span>
             </ResultRow>
-            <ResultRow label='傳票數量'>
-              {parsed.vouchers.length.toLocaleString()} 張（{lineCount.toLocaleString()} 列明細）
-            </ResultRow>
-            {dateRange && <ResultRow label='資料期間'>{dateRange}</ResultRow>}
-            {yearMismatch && (
-              <ResultRow label='年度' ok={false}>
-                檔案年度為民國 {fileYears.join('、')} 年，不包含開帳年度 {openYear} 年，請確認是否上傳正確的檔案
-              </ResultRow>
-            )}
             <ResultRow label='欄位對應' ok={columnsResolved}>
               {SYSTEM_FIELDS.length} 個系統欄位中，{mappedCount} 個已對應{columnsResolved ? '' : '，請見下方欄位對應'}
             </ResultRow>
@@ -82,16 +71,22 @@ export function UploadStep({ controller, baseDate, openYear }: UploadStepProps) 
 
       <FieldMappingCard controller={controller} />
 
-      {parsed && (
-        <div className='rounded-md bg-surface-cream p-4'>
-          <p className='text-sm font-bold text-neutral-dark'>僅匯入開帳基準日之後的資料</p>
-          <p className='mt-1.5 text-[13px] leading-relaxed text-neutral-mid'>
-            您的開帳基準日為 <strong className='text-neutral-dark'>民國 {formatYyyymmddRoc(baseDate)}</strong>。基準日以前的交易已包含在期初餘額中，重複匯入會造成重複計算，因此僅匯入基準日之後的{' '}
-            <strong className='text-neutral-dark'>{inPeriodCount.toLocaleString()} 張</strong>傳票
-            {outOfPeriodCount > 0 && `，基準日以前的 ${outOfPeriodCount.toLocaleString()} 張不會匯入`}。
-          </p>
-        </div>
-      )}
+      <ConfirmDialog
+        open={pendingFile !== null}
+        onClose={() => {
+          setPendingFile(null);
+          setDropKey(k => k + 1);
+        }}
+        onConfirm={() => pendingFile && uploadFile(pendingFile)}
+        title='要用新檔案覆蓋嗎？'
+        message={
+          <>
+            已上傳過「{batch?.fileName}」。改用新檔案會<strong>覆蓋</strong>目前的內容：欄位對應、已補的傳票資料與科目對應都會作廢，需要重新處理。舊檔案仍由系統保留。
+          </>
+        }
+        confirmLabel='覆蓋並上傳新檔案'
+        cancelLabel='保留目前的檔案'
+      />
     </>
   );
 }
