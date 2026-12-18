@@ -7,7 +7,9 @@ import type { ReportFieldDef, ReportPaperTableDef, ReportTableColumnDef } from '
 import { RowCards } from '../ReportTable';
 import { computeFieldValue, computeRowFieldValue } from '../../reports/formula';
 import { FieldInput, StoreFieldInput } from './FieldInput';
-import { isFieldShown, usePaperStore } from './PaperStore';
+import { getOtherNoteWarning, OTHER_NOTE_TABLES } from '../../reports/fieldValidators';
+import { FieldWarning } from './FieldWarning';
+import { effectiveNumber, isFieldShown, usePaperStore } from './PaperStore';
 
 /**
  * 這個捲動容器有沒有被內容撐到要左右捲動。
@@ -119,12 +121,21 @@ function Cell({ field, hideCode }: { field: ReportFieldDef; hideCode?: boolean }
   const store = usePaperStore();
   // 對帳模式不顯示紙本代號：格子本身已是狀態卡片，再掛一排編號只是雜訊
   const hasCode = !hideCode && !store.renderValue && (field.officialCode || field.refNo);
+  // 調節表表一、表二的備註格：同列「其他」有金額卻沒寫備註時提醒（對帳頁不提醒）
+  const otherKey = field.key.replace(/_NOTE$/, '_OTHER');
+  const noteWarning =
+    !store.renderValue && field.columnCode === 'NOTE' && field.tableCode && OTHER_NOTE_TABLES.includes(field.tableCode) && store.page.fieldMap[otherKey]
+      ? getOtherNoteWarning(effectiveNumber(otherKey, store), store.get(field.key).value)
+      : null;
   return (
-    <div className={cn('flex items-center gap-1.5', cellMinWidthClass(field))}>
-      {hasCode && <span className='shrink-0 text-[11px] font-bold leading-none text-brand-blue'>{[field.officialCode, field.refNo].filter(Boolean).join(' ')}</span>}
-      <div className='min-w-0 flex-1'>
-        <StoreFieldInput field={field} />
+    <div className={cn('flex flex-col gap-1', cellMinWidthClass(field))}>
+      <div className='flex items-center gap-1.5'>
+        {hasCode && <span className='shrink-0 text-[11px] font-bold leading-none text-brand-blue'>{[field.officialCode, field.refNo].filter(Boolean).join(' ')}</span>}
+        <div className='min-w-0 flex-1'>
+          <StoreFieldInput field={field} />
+        </div>
       </div>
+      {noteWarning && <FieldWarning message={noteWarning} />}
     </div>
   );
 }

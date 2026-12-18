@@ -91,3 +91,12 @@ function pickValidator(fieldCode: string): ((value: string) => string | null) | 
   if (fieldCode === 'HDR_EMAIL') return validateEmail;
   return null;
 }
+
+/** 調節表表一、表二：「其他」是自訂加減項，有金額時同列備註要說明原因 */
+export const OTHER_NOTE_TABLES = ['WH_PAY', 'WH_INCOME'];
+
+/** 「其他」金額不為 0 而備註空白時回提醒；只提醒、不擋下一頁 */
+export function getOtherNoteWarning(otherAmount: number | null, note: string | number | undefined): string | null {
+  if (!otherAmount) return null;
+  return String(note ?? '').trim() === '' ? '「其他」有金額，請於備註說明加減原因' : null;
+}
