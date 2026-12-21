@@ -13,6 +13,7 @@ import {
   getSummary,
   JOURNAL_CONFLICT_CODE,
   JOURNAL_NOT_FOUND_CODE,
+  JOURNAL_WRONG_STATUS_CODE,
   recognizeSubjects,
   restoreAllVouchers,
   restoreVoucher as restoreVoucherApi,
@@ -21,6 +22,7 @@ import {
   supersedeBatch,
   uploadJournalFile,
   type JournalBatch,
+  type JournalColumn,
   type JournalFieldSchema,
   type JournalJob,
   type JournalMapping,
@@ -66,20 +68,22 @@ interface UseJournalImportOptions {
   save: (patch: Partial<JournalImportDraft>) => void;
 }
 
-/** 後端 mapping 只回有對應的欄位；轉成每個系統欄位都有值的完整物件 */
-function toMappingState(mapping: JournalMapping | null | undefined): FieldMappingState {
+/** 後端用表頭名稱記對應，畫面用欄位 index；讀回與送出時在這裡互轉 */
+function toMappingState(mapping: JournalMapping | null | undefined, columns: JournalColumn[]): FieldMappingState {
   const state: FieldMappingState = {};
-  Object.entries(mapping ?? {}).forEach(([field, index]) => {
-    if (index !== undefined && index !== null) state[field] = String(index);
+  Object.entries(mapping ?? {}).forEach(([field, header]) => {
+    const column = columns.find(c => c.header === header);
+    if (column) state[field] = String(column.index);
   });
   return state;
 }
 
 /** 送後端的對應：只送有對應、且在後端清單內的欄位（後端不接受清單以外的 key） */
-function toMappingBody(state: FieldMappingState, { fields }: JournalFieldSchema): JournalMapping {
+function toMappingBody(state: FieldMappingState, { fields }: JournalFieldSchema, columns: JournalColumn[]): JournalMapping {
   const body: JournalMapping = {};
   fields.forEach(({ id }) => {
-    if (state[id]) body[id] = state[id];
+    const column = columns.find(c => String(c.index) === state[id]);
+    if (column) body[id] = column.header;
   });
   return body;
 }
@@ -151,7 +155,7 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
         setFieldSchema(schema);
       }
       if (!mappingDirty.current) {
-        const fromServer = toMappingState(fresh.mapping);
+        const fromServer = toMappingState(fresh.mapping, fresh.columns ?? []);
         const hasServerMapping = Object.values(fromServer).some(Boolean);
         setMapping(hasServerMapping ? fromServer : detectedMapping(fresh.columns ?? [], schema));
       }
@@ -176,6 +180,16 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
             await reloadBatch(current.batchId).catch(() => undefined);
             throw new ApiError(e.errorCode, CONFLICT_MESSAGE, e.status, e.data);
           }
+          // 批次狀態與畫面步驟對不上：重新載入並導回對應步驟，訊息沿用後端的
+          if (e instanceof ApiError && e.errorCode === JOURNAL_WRONG_STATUS_CODE) {
+            const fresh = await reloadBatch(current.batchId).catch(() => null);
+            if (fresh?.status === 'SUPERSEDED') {
+              setBatch(null);
+              save({ batchId: null, stage: 'upload' });
+            } else if (fresh && fresh.status !== 'ANALYZED' && fresh.status !== 'IMPORTED') {
+              save({ stage: 'upload' });
+            }
+          }
           throw e;
         }
       };
@@ -183,7 +197,7 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
       queueRef.current = next.catch(() => undefined);
       return next;
     },
-    [applyWrite, reloadBatch],
+    [applyWrite, reloadBatch, save, setBatch],
   );
 
   const refreshSummary = useCallback(async () => {
@@ -328,7 +342,7 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
   /** 把目前的欄位對應送後端（必填都對應好才送，後端也會驗證）；對應變動後端會讓分析結果失效 */
   const persistMapping = useCallback(async (force = false) => {
     if (!force && !mappingDirty.current) return;
-    const body = toMappingBody(mapping, fieldSchema);
+    const body = toMappingBody(mapping, fieldSchema, batchRef.current?.columns ?? []);
     try {
       await mutate((id, version) => saveMapping(id, version, body));
       mappingDirty.current = false;

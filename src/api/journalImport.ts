@@ -13,6 +13,8 @@ const BASE = '/ael/initialization/journal-import';
 export const JOURNAL_CONFLICT_CODE = '0409';
 /** 找不到批次（已被取代或不存在） */
 export const JOURNAL_NOT_FOUND_CODE = '0701';
+/** 批次狀態不符目前動作（data.status 為目前狀態） */
+export const JOURNAL_WRONG_STATUS_CODE = '0709';
 
 export type BatchStatus = 'UPLOADED' | 'COLUMNS_DETECTED' | 'MAPPED' | 'ANALYZED' | 'IMPORTED' | 'SUPERSEDED';
 
@@ -43,7 +45,7 @@ export interface JournalColumn {
   detectedField: JournalSystemField | null;
 }
 
-/** 標準欄位 → 來源欄 index（字串）；未對應的欄位沒有鍵 */
+/** 標準欄位 → 來源欄表頭名稱（columns[].header 原字串）；未對應的欄位沒有鍵 */
 export type JournalMapping = Partial<Record<JournalSystemField, string>>;
 
 export interface JournalBatch {

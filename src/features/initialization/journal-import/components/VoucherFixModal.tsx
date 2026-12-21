@@ -121,7 +121,8 @@ export function VoucherFixModal({ voucher, baseDate, openDate, onClose, onSave, 
       voucherNo: voucher.voucherNo,
       date,
       lines: lines.map(({ key: _key, ...line }) => line),
-      ...(hasInvoice ? { invoice } : {}),
+      // 發票號碼已含字軌時不能再帶 alphabeticLetter，後端會把兩者接在一起檢查格式
+      ...(hasInvoice ? { invoice: /^[A-Z]{2}/.test(invoice.invoiceNum ?? '') ? { ...invoice, alphabeticLetter: '' } : invoice } : {}),
     };
     try {
       const message = await onSave(body);
