@@ -290,7 +290,7 @@ export function VoucherFixModal({ voucher, baseDate, openDate, onClose, onSave, 
           {(error || serverError) && <span className='mr-auto text-[13px] font-semibold text-semantic-error'>{serverError || error}</span>}
           {onRestore && (
             <Button variant='ghost' onClick={restore} disabled={saving}>
-              還原這張
+              清除我的修改
             </Button>
           )}
           <Button variant='ghost' onClick={onClose} disabled={saving}>

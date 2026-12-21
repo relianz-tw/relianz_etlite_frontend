@@ -26,7 +26,7 @@ export function IssueList({ controller }: { controller: JournalImportController 
   const [editing, setEditing] = useState<JournalVoucher | null>(null);
   const [confirmingRestore, setConfirmingRestore] = useState(false);
   const [restoreError, setRestoreError] = useState('');
-  // 曾經有過問題傳票就保留這個區塊（全部補齊後仍可「全部還原」）
+  // 曾經有過問題傳票就保留這個區塊（全部補齊後仍可「清除所有修改」）
   const hadIssues = useRef(false);
   if (issueCount > 0) hadIssues.current = true;
 
@@ -116,7 +116,7 @@ export function IssueList({ controller }: { controller: JournalImportController 
       <div className='flex flex-wrap items-center gap-2 text-[13px] text-neutral-mid'>
         {confirmingRestore ? (
           <>
-            <span>確定要把所有手動修改還原成原檔內容嗎？</span>
+            <span>確定要清除所有修改、回到原檔內容嗎？</span>
             <button
               type='button'
               onClick={async () => {
@@ -125,7 +125,7 @@ export function IssueList({ controller }: { controller: JournalImportController 
               }}
               className='font-semibold text-semantic-error hover:underline'
             >
-              確定還原
+              確定清除
             </button>
             <button type='button' onClick={() => setConfirmingRestore(false)} className='font-semibold text-brand-blue hover:underline'>
               取消
@@ -133,7 +133,7 @@ export function IssueList({ controller }: { controller: JournalImportController 
           </>
         ) : (
           <button type='button' onClick={() => setConfirmingRestore(true)} className='font-semibold text-brand-blue hover:underline'>
-            全部還原手動修改
+            清除所有修改
           </button>
         )}
         {restoreError && <span className='text-semantic-error'>{restoreError}</span>}
