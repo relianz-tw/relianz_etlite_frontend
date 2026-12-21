@@ -40,6 +40,27 @@ const PURCHASE_KIND_OPTIONS: { value: string; label: string }[] = [
   { value: '0', label: '收據（無稅額）' },
 ];
 
+/** 後端 missingInvoiceFields → 畫面上的欄位名稱；交易對象依銷項／進項另加「買方」「賣方」 */
+const INVOICE_FIELD_LABELS: Record<string, string> = {
+  invoiceNum: '發票號碼',
+  alphabeticLetter: '發票字軌',
+  invoiceDate: '發票日期',
+  invoiceBookUuid: '發票本',
+  voucherKind: '憑證種類',
+  netAmount: '未稅金額',
+  taxAmount: '稅額',
+  taxFreeAmount: '免稅金額',
+  others: '其他費用',
+  importTaxNumber: '進口稅單號碼',
+};
+
+function invoiceFieldLabel(key: string, isSales: boolean): string {
+  const party = isSales ? '買方' : '賣方';
+  if (key === 'counterpartyName') return `${party}名稱`;
+  if (key === 'counterpartyType' || key === 'counterpartyUuid') return `${party}資料`;
+  return INVOICE_FIELD_LABELS[key] ?? key;
+}
+
 const toDate = (ymd: string): Date | undefined => (/^\d{8}$/.test(ymd) ? new Date(Number(ymd.slice(0, 4)), Number(ymd.slice(4, 6)) - 1, Number(ymd.slice(6, 8))) : undefined);
 const toYmd = (d: Date | undefined): string => (d ? formatLocalDate(d).replace(/-/g, '') : '');
 
@@ -152,6 +173,11 @@ export function VoucherFixModal({ voucher, baseDate, openDate, onClose, onSave, 
     <Modal open onClose={onClose} title={`補資料：傳票 ${voucher.voucherNo}`} widthClassName='max-w-[840px]'>
       <div className='flex flex-col gap-4'>
         {voucher.issues.length > 0 && <p className='text-[13px] font-semibold text-semantic-error'>目前的問題：{voucher.issues.map(issueLabel).join('、')}</p>}
+        {Boolean(voucher.missingInvoiceFields?.length) && (
+          <p className='text-[13px] text-semantic-error'>
+            發票缺漏或不符的欄位：{Array.from(new Set(voucher.missingInvoiceFields?.map(key => invoiceFieldLabel(key, isSales)))).join('、')}
+          </p>
+        )}
 
         <div className='flex flex-col gap-1.5 nav:w-[200px]'>
           <span className='text-sm font-semibold text-neutral-dark'>日期</span>
