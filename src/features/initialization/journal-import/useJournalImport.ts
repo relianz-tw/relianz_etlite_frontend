@@ -310,7 +310,7 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
 
   const columns = batch?.columns ?? [];
   const mappingProblems = useMemo(() => findMappingProblems(mapping), [mapping]);
-  const columnsResolved = columns.length > 0 && mappingProblems.missing.length === 0 && !mappingProblems.amountIncomplete && mappingProblems.duplicated.size === 0;
+  const columnsResolved = columns.length > 0 && mappingProblems.missing.length === 0 && !mappingProblems.amountIncomplete && !mappingProblems.amountConflict && mappingProblems.duplicated.size === 0;
   const detected = useMemo(() => detectedMapping(columns), [columns]);
 
   /** 把目前的欄位對應送後端（必填都對應好才送，後端也會驗證）；對應變動後端會讓分析結果失效 */
@@ -338,7 +338,7 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
       window.clearTimeout(mappingTimer.current);
       mappingTimer.current = window.setTimeout(() => {
         const problems = findMappingProblems(mappingStateRef.current);
-        if (problems.missing.length === 0 && !problems.amountIncomplete && problems.duplicated.size === 0) persistRef.current().catch(() => undefined);
+        if (problems.missing.length === 0 && !problems.amountIncomplete && !problems.amountConflict && problems.duplicated.size === 0) persistRef.current().catch(() => undefined);
       }, MAPPING_SAVE_DELAY_MS);
     },
     [],

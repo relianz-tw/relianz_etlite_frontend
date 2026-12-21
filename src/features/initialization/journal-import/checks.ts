@@ -1,6 +1,6 @@
 import type { JournalColumn, JournalSystemField } from '@/api/journalImport';
 
-/** 金額有兩種寫法：「借／貸方向＋金額」或「借方金額＋貸方金額」兩欄，二擇一對應完整一組 */
+/** 金額有兩種寫法：「借／貸方向＋金額」或「借方金額＋貸方金額」兩欄，只能擇一：一組對應完整、另一組完全不對應 */
 type FieldGroup = 'amount';
 
 /** 系統端的匯入欄位（顯示順序即畫面順序）；required 的欄位沒對應就無法匯入 */
@@ -33,13 +33,22 @@ export function detectedMapping(columns: JournalColumn[]): FieldMappingState {
   columns.forEach(column => {
     if (column.detectedField && mapping[column.detectedField] === '') mapping[column.detectedField] = String(column.index);
   });
+  // 兩種金額寫法同時被辨識出來時只帶入一組（後端不接受兩組並存）：優先用完整的那組
+  if (mapping.drcr && mapping.amount) {
+    mapping.debitAmount = '';
+    mapping.creditAmount = '';
+  } else if (mapping.debitAmount && mapping.creditAmount) {
+    mapping.drcr = '';
+    mapping.amount = '';
+  }
   return mapping;
 }
 
-/** 欄位對應的問題：必填沒對應、金額兩種寫法都不完整，以及被重複對應的檔案欄位（一個檔案欄位只能對到一個系統欄位） */
+/** 欄位對應的問題：必填沒對應、金額兩種寫法都不完整或兩種混用，以及被重複對應的檔案欄位（一個檔案欄位只能對到一個系統欄位） */
 export function findMappingProblems(mapping: FieldMappingState) {
   const missing = SYSTEM_FIELDS.filter(f => f.required && !mapping[f.id]).map(f => f.id);
   const amountIncomplete = !((mapping.drcr && mapping.amount) || (mapping.debitAmount && mapping.creditAmount));
+  const amountConflict = Boolean((mapping.drcr || mapping.amount) && (mapping.debitAmount || mapping.creditAmount));
   const usedBy = new Map<string, JournalSystemField[]>();
   SYSTEM_FIELDS.forEach(({ id }) => {
     const index = mapping[id];
@@ -49,7 +58,7 @@ export function findMappingProblems(mapping: FieldMappingState) {
   usedBy.forEach(ids => {
     if (ids.length > 1) ids.forEach(id => duplicated.add(id));
   });
-  return { missing, amountIncomplete, duplicated };
+  return { missing, amountIncomplete, amountConflict, duplicated };
 }
 
 /** 後端問題碼 → 畫面文字；一張傳票可能同時有多個 */
