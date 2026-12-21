@@ -104,7 +104,7 @@ export function JournalImportPage() {
     if (stage === 'upload') {
       if (parseStatus === 'busy' || working !== null) return '處理中，請稍候';
       if (controller.columns.length === 0) return '請先上傳日記帳檔案，沒有日記帳可按右上角「跳過此步驟」';
-      if (!columnsResolved) return '請先完成欄位對應：必填欄位都要對應、金額兩種寫法只能擇一並對應完整，且同一個檔案欄位不能對應到兩處';
+      if (!columnsResolved) return '請先完成欄位對應：必填欄位都要對應、擇一寫法只能選一組並對應完整，且同一個檔案欄位不能對應到兩處';
     }
     if (stage === 'review') {
       if (importableCount === 0) return '檔案內沒有開帳基準日之後的資料，沒有可匯入的內容';

@@ -8,6 +8,7 @@ import {
   detectColumns,
   fixVoucher as fixVoucherApi,
   getBatch,
+  getColumns,
   getJob,
   getSummary,
   JOURNAL_CONFLICT_CODE,
@@ -20,6 +21,7 @@ import {
   supersedeBatch,
   uploadJournalFile,
   type JournalBatch,
+  type JournalFieldSchema,
   type JournalJob,
   type JournalMapping,
   type JournalSummary,
@@ -31,7 +33,7 @@ import {
 import { initialProgress, watchJob, type JobProgress } from '@/api/journalImportEvents';
 import { ApiError, getFriendlyErrorMessage } from '@/lib/errors';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { detectedMapping, EMPTY_FIELD_MAPPING, findMappingProblems, SYSTEM_FIELDS, type FieldMappingState } from './checks';
+import { detectedMapping, EMPTY_FIELD_SCHEMA, findMappingProblems, type FieldMappingState } from './checks';
 import type { JournalImportDraft } from './types';
 
 export type ImportStage = 'upload' | 'review' | 'confirm';
@@ -66,17 +68,17 @@ interface UseJournalImportOptions {
 
 /** 後端 mapping 只回有對應的欄位；轉成每個系統欄位都有值的完整物件 */
 function toMappingState(mapping: JournalMapping | null | undefined): FieldMappingState {
-  const state = { ...EMPTY_FIELD_MAPPING };
+  const state: FieldMappingState = {};
   Object.entries(mapping ?? {}).forEach(([field, index]) => {
-    if (field in state && index !== undefined && index !== null) state[field as JournalSystemField] = String(index);
+    if (index !== undefined && index !== null) state[field] = String(index);
   });
   return state;
 }
 
-/** 送後端的對應：只送有對應的欄位 */
-function toMappingBody(state: FieldMappingState): JournalMapping {
+/** 送後端的對應：只送有對應、且在後端清單內的欄位（後端不接受清單以外的 key） */
+function toMappingBody(state: FieldMappingState, { fields }: JournalFieldSchema): JournalMapping {
   const body: JournalMapping = {};
-  SYSTEM_FIELDS.forEach(({ id }) => {
+  fields.forEach(({ id }) => {
     if (state[id]) body[id] = state[id];
   });
   return body;
@@ -92,7 +94,9 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
   const [batch, setBatchState] = useState<JournalBatch | null>(null);
   const batchRef = useRef<JournalBatch | null>(null);
   const [summary, setSummary] = useState<JournalSummary | null>(null);
-  const [mapping, setMapping] = useState<FieldMappingState>(EMPTY_FIELD_MAPPING);
+  const [mapping, setMapping] = useState<FieldMappingState>({});
+  /** 系統欄位清單與擇一規則，由後端提供 */
+  const [fieldSchema, setFieldSchema] = useState<JournalFieldSchema>(EMPTY_FIELD_SCHEMA);
   /** 使用者改過、還沒送到後端的欄位對應 */
   const mappingDirty = useRef(false);
   const [restoring, setRestoring] = useState(Boolean(savedBatchId));
@@ -139,10 +143,17 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
       const fresh = await getBatch(id);
       setBatch(fresh);
       setSummary(fresh.status === 'ANALYZED' || fresh.status === 'IMPORTED' ? fresh.summary : null);
+      let schema = EMPTY_FIELD_SCHEMA;
+      if (fresh.columns?.length) {
+        const { fields, requiredOneOf } = await getColumns(id);
+        if (!fields?.length) setError('讀不到系統欄位清單，請稍後重新整理再試。');
+        schema = { fields: fields ?? [], requiredOneOf: requiredOneOf ?? [] };
+        setFieldSchema(schema);
+      }
       if (!mappingDirty.current) {
         const fromServer = toMappingState(fresh.mapping);
         const hasServerMapping = Object.values(fromServer).some(Boolean);
-        setMapping(hasServerMapping ? fromServer : detectedMapping(fresh.columns ?? []));
+        setMapping(hasServerMapping ? fromServer : detectedMapping(fresh.columns ?? [], schema));
       }
       bumpList();
       return fresh;
@@ -255,7 +266,8 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
     mappingDirty.current = false;
     setBatch(null);
     setSummary(null);
-    setMapping(EMPTY_FIELD_MAPPING);
+    setMapping({});
+    setFieldSchema(EMPTY_FIELD_SCHEMA);
     setConfirmFailed(false);
     bumpList();
   }, [bumpList, setBatch]);
@@ -309,14 +321,14 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
   // ─── 欄位對應 ───────────────────────────────────────────────
 
   const columns = batch?.columns ?? [];
-  const mappingProblems = useMemo(() => findMappingProblems(mapping), [mapping]);
-  const columnsResolved = columns.length > 0 && mappingProblems.missing.length === 0 && !mappingProblems.amountIncomplete && !mappingProblems.amountConflict && mappingProblems.duplicated.size === 0;
-  const detected = useMemo(() => detectedMapping(columns), [columns]);
+  const mappingProblems = useMemo(() => findMappingProblems(mapping, fieldSchema), [mapping, fieldSchema]);
+  const columnsResolved = columns.length > 0 && mappingProblems.resolved;
+  const detected = useMemo(() => detectedMapping(columns, fieldSchema), [columns, fieldSchema]);
 
   /** 把目前的欄位對應送後端（必填都對應好才送，後端也會驗證）；對應變動後端會讓分析結果失效 */
   const persistMapping = useCallback(async (force = false) => {
     if (!force && !mappingDirty.current) return;
-    const body = toMappingBody(mapping);
+    const body = toMappingBody(mapping, fieldSchema);
     try {
       await mutate((id, version) => saveMapping(id, version, body));
       mappingDirty.current = false;
@@ -325,7 +337,7 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
       setError(toMessage(e));
       throw e;
     }
-  }, [mapping, mutate]);
+  }, [fieldSchema, mapping, mutate]);
 
   const persistRef = useRef(persistMapping);
   persistRef.current = persistMapping;
@@ -337,14 +349,15 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
       setMapping(prev => ({ ...prev, [field]: index }));
       window.clearTimeout(mappingTimer.current);
       mappingTimer.current = window.setTimeout(() => {
-        const problems = findMappingProblems(mappingStateRef.current);
-        if (problems.missing.length === 0 && !problems.amountIncomplete && !problems.amountConflict && problems.duplicated.size === 0) persistRef.current().catch(() => undefined);
+        if (findMappingProblems(mappingStateRef.current, fieldSchemaRef.current).resolved) persistRef.current().catch(() => undefined);
       }, MAPPING_SAVE_DELAY_MS);
     },
     [],
   );
   const mappingStateRef = useRef(mapping);
   mappingStateRef.current = mapping;
+  const fieldSchemaRef = useRef(fieldSchema);
+  fieldSchemaRef.current = fieldSchema;
 
   /**
    * 「下一步：檢查結果」：每次啟動分析前一定先送欄位對應（使用者沒改、只用系統辨識結果時，後端也還沒存過）；
@@ -501,6 +514,7 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
     removeFile,
     columns,
     mapping,
+    fieldSchema,
     detected,
     mappingProblems,
     columnsResolved,

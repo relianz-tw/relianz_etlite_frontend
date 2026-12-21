@@ -16,23 +16,23 @@ export const JOURNAL_NOT_FOUND_CODE = '0701';
 
 export type BatchStatus = 'UPLOADED' | 'COLUMNS_DETECTED' | 'MAPPED' | 'ANALYZED' | 'IMPORTED' | 'SUPERSEDED';
 
-/** 欄位對應用的系統欄位（後端標準欄位名稱） */
-export type JournalSystemField =
-  | 'voucherNo'
-  | 'date'
-  | 'subject'
-  | 'drcr'
-  | 'amount'
-  | 'debitAmount'
-  | 'creditAmount'
-  | 'summary'
-  | 'counterparty'
-  | 'taxAmount'
-  | 'voucherType'
-  | 'fiscalYear'
-  | 'lineNo'
-  | 'subjectName'
-  | 'certificateType';
+/** 欄位對應用的系統欄位 id；清單由後端提供（見 getColumns），前端不寫死 */
+export type JournalSystemField = string;
+
+export interface JournalFieldDef {
+  /** 即 PUT mapping 的 key */
+  id: JournalSystemField;
+  label: string;
+  hint: string;
+  required: boolean;
+}
+
+/** 系統欄位清單（陣列順序即畫面順序）與擇一規則 */
+export interface JournalFieldSchema {
+  fields: JournalFieldDef[];
+  /** 每組是一種寫法：恰好一組要對應完整，其他組完全不能對應 */
+  requiredOneOf: JournalSystemField[][];
+}
 
 export interface JournalColumn {
   /** 欄位序（從 0） */
@@ -343,7 +343,7 @@ export function cancelJob(jobId: string): Promise<JournalJob> {
 
 // ─── 欄位、對應、摘要 ─────────────────────────────────────
 
-export function getColumns(batchId: string): Promise<{ columns: JournalColumn[]; version: number; savedAt: string }> {
+export function getColumns(batchId: string): Promise<JournalFieldSchema & { columns: JournalColumn[]; version: number; savedAt: string }> {
   return apiFetch(`${BASE}/batches/${encodeURIComponent(batchId)}/columns${buildQuery({ companyUuid: COMPANY_UUID })}`);
 }
 
