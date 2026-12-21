@@ -7,7 +7,7 @@ import SectionCard from '@/components/ui/SectionCard';
 import StepNumber from '@/components/ui/StepNumber';
 import SubjectPicker, { type SubjectOption } from '@/components/ui/SubjectPicker';
 import { ArrowRight, FileSpreadsheet, Layers, TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { JournalImportController } from '../useJournalImport';
 import { SearchBox } from './SearchBox';
 import { useServerPage } from './useServerPage';
@@ -52,16 +52,8 @@ export function SubjectMapping({ controller, onAddBankAccount }: SubjectMappingP
   const batchId = batch?.batchId;
   const list = useServerPage<JournalSubjectRow>(Boolean(batchId), PAGE_SIZE, listStamp, ({ page, pageSize, q }) => listSubjects(batchId as string, { q, page, pageSize }));
 
-  if (!summary || (list.total === 0 && !list.query && !list.loading)) return null;
-  const hasFailed = list.items.some(row => row.recognizeStatus === 'FAILED');
-  const recognizing = working === 'recognize';
-
-  const pick = async (row: JournalSubjectRow, option: SubjectOption) => {
-    setMessage((await chooseSubject(row.fileCode, toChoice(option))) ?? '');
-  };
-
   /** 全部採用系統建議：讀完整份清單，把「有建議、使用者還沒選」的一次送出 */
-  const acceptAll = async () => {
+  const acceptAll = async (auto = false) => {
     if (!batchId) return;
     setBusy(true);
     setMessage('');
@@ -74,12 +66,37 @@ export function SubjectMapping({ controller, onAddBankAccount }: SubjectMappingP
         });
         if (page * FETCH_ALL_PAGE_SIZE >= result.total) break;
       }
-      setMessage(pending.length === 0 ? '沒有可採用的系統建議' : ((await acceptSuggestions(pending)) ?? ''));
+      if (pending.length === 0) {
+        if (!auto) setMessage('沒有可採用的系統建議');
+        return;
+      }
+      setMessage((await acceptSuggestions(pending)) ?? '');
     } catch {
       setMessage('操作失敗，請稍後再試');
     } finally {
       setBusy(false);
     }
+  };
+
+  // 進到這一步就自動採用系統推薦，使用者只需要改錯的。
+  // 以「批次＋未對應數」記錄試過的狀態，沒有推薦可採用或送出失敗時不會一直重送
+  const unmapped = summary?.subjects.unmapped ?? 0;
+  const autoAccepted = useRef('');
+  useEffect(() => {
+    const key = `${batchId}:${unmapped}`;
+    if (batch?.status !== 'ANALYZED' || unmapped === 0 || working || busy || autoAccepted.current === key) return;
+    autoAccepted.current = key;
+    void acceptAll(true);
+    // acceptAll 每次 render 都是新的，只在批次狀態或未對應數改變時觸發
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [batchId, batch?.status, unmapped, working, busy]);
+
+  if (!summary || (list.total === 0 && !list.query && !list.loading)) return null;
+  const hasFailed = list.items.some(row => row.recognizeStatus === 'FAILED');
+  const recognizing = working === 'recognize';
+
+  const pick = async (row: JournalSubjectRow, option: SubjectOption) => {
+    setMessage((await chooseSubject(row.fileCode, toChoice(option))) ?? '');
   };
 
   return (
@@ -89,12 +106,12 @@ export function SubjectMapping({ controller, onAddBankAccount }: SubjectMappingP
         <h2 className='text-base font-semibold text-neutral-dark'>{summary.subjects.total.toLocaleString()} 個會計科目要對應系統科目</h2>
       </div>
       <p className='text-sm leading-relaxed text-neutral-dark'>
-        檔案裡用到的每個科目，都要對應到系統的會計科目。系統已先帶入推薦（<strong className='text-semantic-success'>綠框</strong>），標示「請確認」的是系統不太確定的，您可以直接改選。
+        檔案裡用到的每個科目，都要對應到系統的會計科目。系統已自動套用推薦（<strong className='text-semantic-success'>綠框</strong>），標示「請確認」的是系統不太確定的，您可以直接改選。
         銀行存款依帳戶分開記，請選擇上一步建立銀行帳戶時產生的「銀行存款」子科目。
       </p>
 
       <div className='flex flex-wrap items-center gap-2'>
-        <Button variant='ghost' size='sm' onClick={acceptAll} disabled={busy || recognizing}>
+        <Button variant='ghost' size='sm' onClick={() => acceptAll()} disabled={busy || recognizing}>
           全部採用系統建議
         </Button>
         {hasFailed && (
@@ -127,7 +144,9 @@ export function SubjectMapping({ controller, onAddBankAccount }: SubjectMappingP
           const name = row.fileName || '';
           const sides = [row.debitCount && `借方 ${row.debitCount.toLocaleString()} 列`, row.creditCount && `貸方 ${row.creditCount.toLocaleString()} 列`].filter(Boolean).join('、');
           const failed = row.recognizeStatus === 'FAILED';
-          const needsAttention = !choice || (row.unsure && !chosen) || row.chosenInvalid;
+          // 不確定的推薦即使已自動套用，仍提醒使用者確認；改選別的科目後才消失
+          const isSuggested = !chosen || (chosen.subjectCode === row.suggestion?.subjectCode && chosen.bankAccountUuid === row.suggestion?.bankAccountUuid);
+          const needsAttention = !choice || (row.unsure && isSuggested) || row.chosenInvalid;
           const attention = row.chosenInvalid ? '先前選的科目已失效（例如銀行帳戶已停用），請重新選擇' : !choice ? (row.isBank ? '請選擇對應的銀行存款子科目' : '請選擇對應的系統科目') : '系統不太確定，請確認';
           return (
             <div key={row.fileCode} className={`flex flex-col gap-2 rounded-md bg-surface-off-white p-3 ${ROW_GRID}`}>
