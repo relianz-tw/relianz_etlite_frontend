@@ -314,8 +314,8 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
   const detected = useMemo(() => detectedMapping(columns), [columns]);
 
   /** 把目前的欄位對應送後端（必填都對應好才送，後端也會驗證）；對應變動後端會讓分析結果失效 */
-  const persistMapping = useCallback(async () => {
-    if (!mappingDirty.current) return;
+  const persistMapping = useCallback(async (force = false) => {
+    if (!force && !mappingDirty.current) return;
     const body = toMappingBody(mapping);
     try {
       await mutate((id, version) => saveMapping(id, version, body));
@@ -346,15 +346,18 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
   const mappingStateRef = useRef(mapping);
   mappingStateRef.current = mapping;
 
-  /** 「下一步：檢查結果」：先存欄位對應，再啟動分析；已分析過且沒改對應就直接前進。回傳是否成功 */
+  /**
+   * 「下一步：檢查結果」：每次啟動分析前一定先送欄位對應（使用者沒改、只用系統辨識結果時，後端也還沒存過）；
+   * 已分析過且沒改對應就直接前進。回傳是否成功
+   */
   const analyze = useCallback(async (): Promise<boolean> => {
     setError('');
     window.clearTimeout(mappingTimer.current);
     try {
-      await persistMapping();
-      const current = batchRef.current;
-      if (!current) return false;
-      if (current.status !== 'ANALYZED') {
+      if (batchRef.current?.status !== 'ANALYZED' || mappingDirty.current) {
+        await persistMapping(true);
+        const current = batchRef.current;
+        if (!current) return false;
         const job = await analyzeBatch(current.batchId, current.version);
         await runJob(job, 'analyze');
       }
