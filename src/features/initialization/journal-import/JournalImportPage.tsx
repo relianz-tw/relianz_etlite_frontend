@@ -4,7 +4,7 @@ import { StepPageHeader } from '@/components/initialization/StepPageHeader';
 import Button from '@/components/ui/Button';
 import { cn } from '@/lib/utils';
 import { Check, TriangleAlert } from 'lucide-react';
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useInitialization } from '../state/InitializationContext';
 import { ConfirmStep } from './components/ConfirmStep';
 import { StageProgress } from './components/StageProgress';
@@ -87,6 +87,12 @@ export function JournalImportPage() {
   const busy = working !== null || restoring;
   const importing = importStatus === 'busy';
 
+  // 按鈕在頁面底部、錯誤框在上方，出錯時捲過去讓使用者看得到
+  const errorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [error]);
+
   const goPrev = () => {
     if (stage === 'upload') dispatch({ type: 'PREV_STEP' });
     else setStage(stage === 'confirm' ? 'review' : 'upload');
@@ -139,7 +145,7 @@ export function JournalImportPage() {
       </StepPageHeader>
 
       {error && (
-        <div role='alert' className='flex items-start gap-2 rounded-md border border-semantic-error/40 bg-semantic-error/10 p-3 text-semantic-error'>
+        <div ref={errorRef} role='alert' className='flex items-start gap-2 rounded-md border border-semantic-error/40 bg-semantic-error/10 p-3 text-semantic-error'>
           <TriangleAlert size={16} className='mt-0.5 shrink-0' />
           <span className='text-[13px] leading-relaxed'>{error}</span>
         </div>

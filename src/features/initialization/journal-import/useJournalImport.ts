@@ -499,8 +499,11 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
     try {
       const job = confirmFailed ? await retryConfirmApi(current.batchId, current.version) : await confirmBatch(current.batchId, current.version);
       await runJob(job, confirmFailed ? 'retry' : 'confirm');
-      setConfirmFailed(false);
-      return batchRef.current?.status === 'IMPORTED';
+      // 任務結束但批次沒變成已匯入時也要講，不能按了沒反應
+      const imported = batchRef.current?.status === 'IMPORTED';
+      setConfirmFailed(!imported);
+      if (!imported) setError('匯入沒有全部完成，請再按一次「確認匯入」接續未完成的部分。');
+      return imported;
     } catch (e) {
       setConfirmFailed(true);
       setError(toMessage(e));
