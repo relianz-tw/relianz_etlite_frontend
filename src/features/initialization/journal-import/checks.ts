@@ -59,6 +59,10 @@ const ISSUE_LABELS: Record<string, string> = {
   MISSING_VOUCHER_NO: '缺少傳票號碼',
   EMPTY_LINES: '沒有明細',
   INCOMPLETE_INVOICE: '發票資料不完整',
+  INVALID_INVOICE: '發票資料格式不符',
+  VOUCHER_NO_TOO_LONG: '傳票號碼太長',
+  DUPLICATE_VOUCHER_NO: '傳票號碼重複',
+  VOUCHER_ALREADY_IMPORTED: '傳票已匯入過',
   DUPLICATE_INVOICE: '發票已存在於系統',
 };
 

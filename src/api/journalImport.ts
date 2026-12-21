@@ -169,8 +169,6 @@ export interface JournalVoucher {
   creditTotal: number;
   /** 問題碼清單（可同時多個） */
   issues: string[];
-  /** 發票缺漏或不符的欄位（invoice 的 key）；沒有缺漏是 [] */
-  missingInvoiceFields?: string[];
   importable: boolean;
   modified: boolean;
   posted: boolean;

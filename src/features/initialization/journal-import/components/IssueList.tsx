@@ -44,7 +44,7 @@ export function IssueList({ controller }: { controller: JournalImportController 
         <h2 className='text-base font-semibold text-neutral-dark'>{issueCount > 0 ? `${issueCount.toLocaleString()} 張傳票有問題，需要補資料` : '有問題的傳票都已補齊'}</h2>
       </div>
       <p className='text-sm leading-relaxed text-neutral-dark'>
-        同一張傳票的借方合計與貸方合計必須相等，每張都要有日期，且日期不能早於公司設立日；銷項、進項傳票的發票資料也要完整，且不能與系統已有的發票重複。這些傳票不符合，
+        同一張傳票的借方合計與貸方合計必須相等，每張都要有日期，且日期不能早於公司設立日；摘要裡的發票號碼不能與系統已有的發票重複。這些傳票不符合，
         <strong>必須逐張補齊後才能繼續</strong>，通常是原始檔案資料不完整，而非操作錯誤。
       </p>
 
