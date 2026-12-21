@@ -124,20 +124,27 @@ export function SubjectMapping({ controller, onAddBankAccount }: SubjectMappingP
           // 已選但失效（例如銀行帳戶被停用）的視為沒選，要使用者重選；沒選過的用系統推薦
           const chosen = row.chosenInvalid ? null : row.chosen;
           const choice = chosen ?? row.suggestion;
-          const name = row.fileName || '（檔案沒有科目名稱）';
+          const name = row.fileName || '';
+          const sides = [row.debitCount && `借方 ${row.debitCount.toLocaleString()} 列`, row.creditCount && `貸方 ${row.creditCount.toLocaleString()} 列`].filter(Boolean).join('、');
           const failed = row.recognizeStatus === 'FAILED';
           const needsAttention = !choice || (row.unsure && !chosen) || row.chosenInvalid;
           const attention = row.chosenInvalid ? '先前選的科目已失效（例如銀行帳戶已停用），請重新選擇' : !choice ? (row.isBank ? '請選擇對應的銀行存款子科目' : '請選擇對應的系統科目') : '系統不太確定，請確認';
           return (
             <div key={row.fileCode} className={`flex flex-col gap-2 rounded-md bg-surface-off-white p-3 ${ROW_GRID}`}>
-              <div className='flex flex-col gap-1 border-l-[3px] border-brand-tan pl-3'>
+              <div className='flex min-w-0 flex-col gap-1 border-l-[3px] border-brand-tan pl-3'>
                 <span className='flex items-center gap-2 text-sm font-semibold text-neutral-dark'>
+                  {!name && '科目代號'}
                   <span className='font-mono tabular-nums'>{row.fileCode}</span>
                   {name}
                 </span>
                 <span className='text-xs text-neutral-mid'>
-                  {row.isBank && '銀行存款科目　'}用於 {row.usageCount.toLocaleString()} 列明細
+                  {row.isBank && '銀行存款科目　'}用於 {row.usageCount.toLocaleString()} 列明細{sides && `（${sides}）`}
                 </span>
+                {row.sampleSummaries?.map(summary => (
+                  <span key={summary} className='truncate text-xs text-neutral-mid' title={summary}>
+                    例：{summary}
+                  </span>
+                ))}
                 {needsAttention && (
                   <span className='flex items-center gap-1 text-xs text-semantic-warm-dark'>
                     <TriangleAlert size={12} aria-hidden='true' />

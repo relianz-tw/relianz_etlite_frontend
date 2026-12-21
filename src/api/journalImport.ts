@@ -200,6 +200,10 @@ export interface JournalSubjectRow {
   fileName: string | null;
   isBank: boolean;
   usageCount: number;
+  /** 借方、貸方明細列數（借貸方向無效的列兩邊都不計）與摘要範例，讓使用者看懂科目代號 */
+  debitCount?: number;
+  creditCount?: number;
+  sampleSummaries?: string[];
   suggestion: SubjectChoice | null;
   unsure: boolean;
   recognizeStatus: RecognizeStatus;
