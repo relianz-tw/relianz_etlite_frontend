@@ -106,7 +106,7 @@ export function SubjectMapping({ controller, onAddBankAccount }: SubjectMappingP
         <h2 className='text-base font-semibold text-neutral-dark'>{summary.subjects.total.toLocaleString()} 個會計科目要對應系統科目</h2>
       </div>
       <p className='text-sm leading-relaxed text-neutral-dark'>
-        檔案裡用到的每個科目，都要對應到系統的會計科目。系統已自動套用推薦（<strong className='text-semantic-success'>綠框</strong>），標示「請確認」的是系統不太確定的，您可以直接改選。
+        檔案裡用到的每個科目，都要對應到系統的會計科目。系統已自動套用推薦（<strong className='text-semantic-success'>綠框</strong>），您可以直接改選。
         銀行存款依帳戶分開記，請選擇上一步建立銀行帳戶時產生的「銀行存款」子科目。
       </p>
 
@@ -144,10 +144,8 @@ export function SubjectMapping({ controller, onAddBankAccount }: SubjectMappingP
           const name = row.fileName || '';
           const sides = [row.debitCount && `借方 ${row.debitCount.toLocaleString()} 列`, row.creditCount && `貸方 ${row.creditCount.toLocaleString()} 列`].filter(Boolean).join('、');
           const failed = row.recognizeStatus === 'FAILED';
-          // 不確定的推薦即使已自動套用，仍提醒使用者確認；改選別的科目後才消失
-          const isSuggested = !chosen || (chosen.subjectCode === row.suggestion?.subjectCode && chosen.bankAccountUuid === row.suggestion?.bankAccountUuid);
-          const needsAttention = !choice || (row.unsure && isSuggested) || row.chosenInvalid;
-          const attention = row.chosenInvalid ? '先前選的科目已失效（例如銀行帳戶已停用），請重新選擇' : !choice ? (row.isBank ? '請選擇對應的銀行存款子科目' : '請選擇對應的系統科目') : '系統不太確定，請確認';
+          const needsAttention = !choice || row.chosenInvalid;
+          const attention = row.chosenInvalid ? '先前選的科目已失效（例如銀行帳戶已停用），請重新選擇' : !choice ? (row.isBank ? '請選擇對應的銀行存款子科目' : '請選擇對應的系統科目') : '';
           return (
             <div key={row.fileCode} className={`flex flex-col gap-2 rounded-md bg-surface-off-white p-3 ${ROW_GRID}`}>
               <div className='flex min-w-0 flex-col gap-1 border-l-[3px] border-brand-tan pl-3'>
