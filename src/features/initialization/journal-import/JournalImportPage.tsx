@@ -150,7 +150,7 @@ export function JournalImportPage() {
           <span className='text-[13px] leading-relaxed'>{error}</span>
         </div>
       )}
-      {controller.progress && working && <StageProgress title={WORKING_TITLES[working]} progress={controller.progress} />}
+      {controller.progress && working && <StageProgress open title={WORKING_TITLES[working]} progress={controller.progress} />}
       {stage === 'upload' && <UploadStep controller={controller} />}
       {stage === 'review' && summary && <ReviewStep controller={controller} onAddBankAccount={() => dispatch({ type: 'PREV_STEP' })} />}
       {stage === 'confirm' && summary && <ConfirmStep controller={controller} />}

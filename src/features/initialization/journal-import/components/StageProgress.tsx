@@ -1,4 +1,4 @@
-import SectionCard from '@/components/ui/SectionCard';
+import Modal from '@/components/ui/Modal';
 import { cn } from '@/lib/utils';
 import type { JobProgress } from '@/api/journalImportEvents';
 import { Check, Loader2 } from 'lucide-react';
@@ -10,13 +10,17 @@ function overallPercent({ current, stagePercent, stages, overallPercent: fromSer
   return Math.floor(((current + stagePercent / 100) / stages.length) * 100);
 }
 
-/** 階段式處理進度：已完成打勾、進行中轉圈、尚未開始淡色；排隊中顯示前面還有幾個任務 */
-export function StageProgress({ title, progress }: { title: string; progress: JobProgress }) {
+/**
+ * 階段式處理進度（彈窗）：已完成打勾、進行中轉圈、尚未開始淡色；排隊中顯示前面還有幾個任務。
+ * 用彈窗是因為使用者按下辨識時頁面多半已捲到下方，放在頁首的進度區看不到。
+ * 處理中不可關閉（dismissible=false），由呼叫端在工作結束時卸載或把 open 設為 false。
+ */
+export function StageProgress({ open, title, progress }: { open: boolean; title: string; progress: JobProgress }) {
   const percent = overallPercent(progress);
   return (
-    <SectionCard>
-      <div className='flex items-baseline justify-between'>
-        <h2 className='text-base font-semibold text-neutral-dark'>{title}</h2>
+    <Modal open={open} onClose={() => undefined} title={title} dismissible={false}>
+      <div className='flex flex-col gap-4'>
+      <div className='flex justify-end'>
         <span className='text-sm font-semibold text-neutral-dark'>{percent}%</span>
       </div>
       <div role='progressbar' aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent} className='h-2 overflow-hidden rounded-full bg-surface-off-white'>
@@ -43,6 +47,7 @@ export function StageProgress({ title, progress }: { title: string; progress: Jo
           ))}
         </ul>
       )}
-    </SectionCard>
+      </div>
+    </Modal>
   );
 }
