@@ -1,5 +1,5 @@
 /**
- * 開帳精靈「日記帳匯入」API（/ael/initialization/journal-import）。
+ * 日記帳匯入 API（/ael/initialization/journal-import），開帳精靈與日記帳總覽共用。
  * 後端以「批次」為單位保存原檔、傳票、欄位對應、補正與科目選擇，每次操作即時落盤，
  * 修改一律帶 baseVersion（樂觀鎖），衝突回 0409。慢操作（detect／analyze／recognize／confirm／retry）
  * 回 202＋jobId，進度請見 @/api/journalImportEvents。公司一律以 companyUuid 識別。
@@ -13,6 +13,12 @@ const BASE = '/ael/initialization/journal-import';
 export const JOURNAL_CONFLICT_CODE = '0409';
 /** 找不到批次（已被取代或不存在） */
 export const JOURNAL_NOT_FOUND_CODE = '0701';
+/** 公司已有未封存的批次，不能再上傳新檔；ApiError.data 帶原批次（見 OpenBatchRef） */
+export const JOURNAL_BATCH_EXISTS_CODE = '0703';
+/** 確認匯入前後端重新比對，發現還有沒處理的重複：檔案內重複、帳簿已有同號、疑似重複 */
+export const JOURNAL_DUPLICATE_CODES = ['0724', '0725', '0726'];
+/** 選了覆寫之後，帳簿裡的同號交易有變動，要重新確認 */
+export const JOURNAL_OVERWRITE_STALE_CODE = '0731';
 /** 批次狀態不符目前動作（data.status 為目前狀態） */
 export const JOURNAL_WRONG_STATUS_CODE = '0709';
 
@@ -60,6 +66,7 @@ export interface JournalBatch {
   savedAt: string;
   /** 進行中任務 id；沒有為空字串 */
   activeJobId: string;
+  /** 已寫入一部分、待接續：只能改「還沒寫入的傳票」的重複處理，其他都不能改 */
   frozen: boolean;
   columns: JournalColumn[] | null;
   mapping: JournalMapping | null;
@@ -167,11 +174,62 @@ export interface JournalVoucher {
   invoice: JournalInvoice | null;
   debitTotal: number;
   creditTotal: number;
+  /** 重複傳票的處理方式；空字串為尚未選擇。傳票內容一有變動，後端會自動清掉 */
+  dupAction: DuplicateAction;
+  /** 帳簿裡日期與分錄完全相同的交易（最多 5 筆） */
+  similarEntries: SimilarLedgerEntry[] | null;
+  /** 檔案內日期與分錄完全相同、沒有傳票號碼的其他傳票（最多 20 筆） */
+  similarVouchers: SimilarFileVoucher[] | null;
+  /** 使用者已確認不是重複；傳票內容或科目對應變動後會失效 */
+  similarAcknowledged: boolean;
+  /** 覆寫時會全部作廢的帳簿交易：同號同日的，加上和它們共用同一張發票的；沒有同號為空陣列 */
+  importedEntries: ImportedLedgerEntry[] | null;
+  /** 要作廢的超過後端上限（50 筆），importedEntries 只列出一部分；這種傳票不能覆寫 */
+  importedEntriesTruncated?: boolean;
+  /** 選了覆寫之後，帳簿裡的同號交易有變動；確認匯入會被擋下（0731） */
+  overwriteStale?: boolean;
   /** 問題碼清單（可同時多個） */
   issues: string[];
   importable: boolean;
   modified: boolean;
   posted: boolean;
+  /** 確認匯入時已依使用者的選擇略過，不能再改 */
+  skipped?: boolean;
+}
+
+/**
+ * 重複傳票的處理方式：skip 不匯入這張、overwrite 覆寫帳簿原本那張、空字串取消選擇。
+ * 一個號碼只能有一張，所以沒有「仍要匯入」（後端也不接受）。
+ */
+export type DuplicateAction = '' | 'skip' | 'overwrite';
+
+export interface ImportedLedgerEntry {
+  ledgerEntryUuid: string;
+  orderCode: string;
+  transactionDate: string;
+  amount: number;
+  /** 沒有發票時為空字串 */
+  invoiceNumber: string;
+  /** 這筆交易自己的傳票號碼 */
+  sourceVoucherNo?: string;
+  /** true：不是同號，只是共用同一張發票而被連帶作廢 */
+  linkedByInvoice?: boolean;
+}
+
+export interface SimilarLedgerEntry {
+  ledgerEntryUuid: string;
+  orderCode: string;
+  transactionDate: string;
+  amount: number;
+  sourceVoucherNo?: string;
+}
+
+export interface SimilarFileVoucher {
+  voucherKey: string;
+  date: string;
+  debitTotal: number;
+  /** 原檔列號 */
+  rowNo: number;
 }
 
 export interface VoucherPage {
@@ -319,6 +377,17 @@ export function getBatch(batchId: string): Promise<JournalBatch> {
   return apiFetch<JournalBatch>(`${BASE}/batches/${encodeURIComponent(batchId)}${buildQuery({ companyUuid: COMPANY_UUID })}`);
 }
 
+/** 上傳時回 0703 帶的原批次 */
+export interface OpenBatchRef {
+  batchId: string;
+  status: BatchStatus;
+}
+
+/** 公司進行中（未換檔、未結案）的批次；沒有時為 null */
+export function getCurrentBatch(): Promise<JournalBatch | null> {
+  return apiFetch<JournalBatch | null>(`${BASE}/batches/current${buildQuery({ companyUuid: COMPANY_UUID })}`);
+}
+
 /** 換檔／重設：批次標為 SUPERSEDED，原檔後端保留 */
 export function supersedeBatch(batchId: string, baseVersion: number): Promise<BatchWriteResult> {
   return apiFetch<BatchWriteResult>(`${BASE}/batches/${encodeURIComponent(batchId)}${buildQuery({ companyUuid: COMPANY_UUID, baseVersion })}`, { method: 'DELETE' });
@@ -389,6 +458,42 @@ export function fixVoucher(batchId: string, voucherKey: string, baseVersion: num
   return apiFetch<BatchWriteResult>(`${BASE}/batches/${encodeURIComponent(batchId)}/vouchers/${encodeURIComponent(voucherKey)}`, {
     method: 'PUT',
     body: JSON.stringify({ companyUuid: COMPANY_UUID, baseVersion, ...body }),
+  });
+}
+
+/** 重複傳票：不匯入、覆寫，或取消選擇。Apidog 尚未收錄，契約依後端 SetJournalDuplicateAction */
+export function setDuplicateAction(batchId: string, voucherKey: string, baseVersion: number, action: DuplicateAction): Promise<BatchWriteResult> {
+  return apiFetch<BatchWriteResult>(`${BASE}/batches/${encodeURIComponent(batchId)}/vouchers/${encodeURIComponent(voucherKey)}/duplicate`, {
+    method: 'PUT',
+    body: JSON.stringify({ companyUuid: COMPANY_UUID, baseVersion, action }),
+  });
+}
+
+/** 批次處理一次最多幾張（後端上限） */
+export const DUPLICATE_BATCH_MAX = 500;
+
+/** 批次處理重複傳票的動作：不匯入、覆寫、確認不是重複 */
+export type DuplicateResolution = 'skip' | 'overwrite' | 'notDuplicate';
+
+export interface DuplicateBatchResult extends Omit<BatchWriteResult, 'voucher'> {
+  okCount: number;
+  failedCount: number;
+  results: Array<{ voucherKey: string; ok: boolean; errorCode: string; message: string }>;
+}
+
+/** 一次處理多張重複傳票（clear 為取消不匯入／覆寫的選擇）：能過的先過，失敗的逐張回原因，不影響其他張 */
+export function resolveDuplicateVouchers(batchId: string, baseVersion: number, voucherKeys: string[], action: DuplicateResolution | 'clear'): Promise<DuplicateBatchResult> {
+  return apiFetch<DuplicateBatchResult>(`${BASE}/batches/${encodeURIComponent(batchId)}/duplicate-actions`, {
+    method: 'PUT',
+    body: JSON.stringify({ companyUuid: COMPANY_UUID, baseVersion, items: voucherKeys.map(voucherKey => ({ voucherKey, action })) }),
+  });
+}
+
+/** 疑似重複：確認（或取消確認）不是重複 */
+export function acknowledgeSimilar(batchId: string, voucherKey: string, baseVersion: number, acknowledged: boolean): Promise<BatchWriteResult> {
+  return apiFetch<BatchWriteResult>(`${BASE}/batches/${encodeURIComponent(batchId)}/vouchers/${encodeURIComponent(voucherKey)}/similar`, {
+    method: 'PUT',
+    body: JSON.stringify({ companyUuid: COMPANY_UUID, baseVersion, acknowledged }),
   });
 }
 

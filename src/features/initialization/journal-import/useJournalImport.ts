@@ -1,24 +1,31 @@
 'use client';
 
 import {
+  acknowledgeSimilar as acknowledgeSimilarApi,
   analyzeBatch,
   chooseSubject as chooseSubjectApi,
   chooseSubjects as chooseSubjectsApi,
   confirmBatch,
   detectColumns,
+  DUPLICATE_BATCH_MAX,
   fixVoucher as fixVoucherApi,
   getBatch,
   getColumns,
   getJob,
   getSummary,
+  JOURNAL_BATCH_EXISTS_CODE,
   JOURNAL_CONFLICT_CODE,
+  JOURNAL_DUPLICATE_CODES,
   JOURNAL_NOT_FOUND_CODE,
+  JOURNAL_OVERWRITE_STALE_CODE,
   JOURNAL_WRONG_STATUS_CODE,
   recognizeSubjects,
+  resolveDuplicateVouchers,
   restoreAllVouchers,
   restoreVoucher as restoreVoucherApi,
   retryConfirm as retryConfirmApi,
   saveMapping,
+  setDuplicateAction as setDuplicateActionApi,
   supersedeBatch,
   uploadJournalFile,
   type JournalBatch,
@@ -31,12 +38,16 @@ import {
   type SubjectChoice,
   type VoucherFixBody,
   type JobKind,
+  type DuplicateAction,
+  type DuplicateResolution,
+  type OpenBatchRef,
 } from '@/api/journalImport';
 import { initialProgress, watchJob, type JobProgress } from '@/api/journalImportEvents';
 import { ApiError, getFriendlyErrorMessage } from '@/lib/errors';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { detectedMapping, EMPTY_FIELD_SCHEMA, findMappingProblems, type FieldMappingState } from './checks';
+import { detectedMapping, EMPTY_FIELD_SCHEMA, findMappingProblems, toDuplicateWording, type FieldMappingState } from './checks';
 import type { JournalImportDraft } from './types';
+import { fetchAllVouchers, useIssueVouchers } from './useIssueVouchers';
 
 export type ImportStage = 'upload' | 'review' | 'confirm';
 export type AsyncStatus = 'idle' | 'busy' | 'done' | 'error';
@@ -61,10 +72,19 @@ const MAPPING_SAVE_DELAY_MS = 700;
 
 const CONFLICT_MESSAGE = '資料已在其他地方更新，已重新載入最新內容，請再操作一次。';
 
+const BATCH_RESUMED_MESSAGE = '這家公司有一份還沒匯完的日記帳，已為您接回，剛才選的檔案沒有上傳。要改用新檔案，請重新選擇一次。';
+const BATCH_NOT_CLOSED_MESSAGE = '上一份日記帳已經匯完，但系統還沒結案，目前不能再上傳新的檔案，請聯絡客服協助。';
+
+/** 確認匯入的結果張數（由後端回傳） */
+export interface ImportResult {
+  posted: number;
+  skipped: number;
+}
+
 interface UseJournalImportOptions {
-  /** 草稿裡已存的進度（來自精靈 state，換裝置、重新整理都在） */
+  /** 已存的進度（精靈來自草稿 state，日記帳頁來自瀏覽器） */
   saved: JournalImportDraft;
-  /** 進度有變動就寫回精靈 state，由精靈的自動儲存送進草稿 API */
+  /** 進度有變動就寫回，由呼叫端決定存在哪裡 */
   save: (patch: Partial<JournalImportDraft>) => void;
 }
 
@@ -110,6 +130,9 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
   /** 清單（傳票、科目）有變動就加一，讓畫面上的清單重新向後端取 */
   const [listStamp, setListStamp] = useState(0);
   const [confirmFailed, setConfirmFailed] = useState(false);
+  /** 上傳被擋、改接回的原批次；剛選的檔案沒有上傳，上傳區要跟著清掉檔名 */
+  const [resumedBatchId, setResumedBatchId] = useState<string | null>(null);
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
 
   const abortRef = useRef<AbortController>();
   const queueRef = useRef<Promise<unknown>>(Promise.resolve());
@@ -217,7 +240,7 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
       setProgress(initialProgress(job.kind));
       // 任務啟動會改變批次版本，先把本地版本對齊，避免之後的寫入帶舊版本
       try {
-        await watchJob(job, { onProgress: setProgress, onPartial: bumpList, signal: abortRef.current?.signal });
+        return await watchJob(job, { onProgress: setProgress, onPartial: bumpList, signal: abortRef.current?.signal });
       } finally {
         setWorking(null);
         setProgress(null);
@@ -229,7 +252,7 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
   );
 
   /** 把任務錯誤轉成畫面訊息；使用者離開頁面造成的中止不算錯誤 */
-  const toMessage = (e: unknown) => (e instanceof DOMException && e.name === 'AbortError' ? '' : getFriendlyErrorMessage(e));
+  const toMessage = (e: unknown) => (e instanceof DOMException && e.name === 'AbortError' ? '' : toDuplicateWording(getFriendlyErrorMessage(e)));
 
   // ─── 還原：換裝置或重新整理回來 ───────────────────────────────
   const restoredFor = useRef<string | null>(null);
@@ -296,6 +319,7 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
   const uploadFile = useCallback(
     async (picked: File) => {
       setError('');
+      setResumedBatchId(null);
       await supersedeCurrent();
       resetLocal();
       save({ batchId: null, stage: 'upload' });
@@ -311,7 +335,21 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
       } catch (e) {
         setWorking(null);
         setProgress(null);
-        setError(toMessage(e));
+        if (!(e instanceof ApiError) || e.errorCode !== JOURNAL_BATCH_EXISTS_CODE) {
+          setError(toMessage(e));
+          return;
+        }
+        const open = e.data as OpenBatchRef | undefined;
+        if (!open?.batchId || open.status === 'IMPORTED') {
+          setError(open?.batchId ? BATCH_NOT_CLOSED_MESSAGE : toMessage(e));
+          return;
+        }
+        // 換裝置或清掉瀏覽器資料後進度不在本機：改存原批次編號，由上面的還原流程接回
+        setError(BATCH_RESUMED_MESSAGE);
+        restoredFor.current = null;
+        setResumedBatchId(open.batchId);
+        setRestoring(true);
+        save({ batchId: open.batchId, stage: 'upload' });
       }
     },
     [resetLocal, runJob, save, setBatch, supersedeCurrent],
@@ -440,6 +478,59 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
     }
   }, [bumpList, mutate, refreshSummary]);
 
+  // ─── 重複傳票 ───────────────────────────────────────────────
+
+  /** 不匯入、覆寫或取消選擇；成功回傳 null，失敗回傳訊息 */
+  const setDuplicateAction = useCallback(
+    async (voucherKey: string, action: DuplicateAction): Promise<string | null> => {
+      try {
+        await mutate((id, version) => setDuplicateActionApi(id, voucherKey, version, action));
+        bumpList();
+        setError('');
+        return null;
+      } catch (e) {
+        return toMessage(e);
+      }
+    },
+    [bumpList, mutate],
+  );
+
+  const acknowledgeSimilar = useCallback(
+    async (voucherKey: string, acknowledged: boolean): Promise<string | null> => {
+      try {
+        await mutate((id, version) => acknowledgeSimilarApi(id, voucherKey, version, acknowledged));
+        bumpList();
+        setError('');
+        return null;
+      } catch (e) {
+        return toMessage(e);
+      }
+    },
+    [bumpList, mutate],
+  );
+
+  /** 一鍵處理多張重複傳票，回傳失敗的傳票與原因；超過後端單次上限就分批送，整批失敗（斷線、版本衝突）則停止 */
+  const resolveDuplicates = useCallback(
+    async (voucherKeys: string[], resolution: DuplicateResolution): Promise<Record<string, string>> => {
+      const failures: Record<string, string> = {};
+      setError('');
+      try {
+        for (let i = 0; i < voucherKeys.length; i += DUPLICATE_BATCH_MAX) {
+          const chunk = voucherKeys.slice(i, i + DUPLICATE_BATCH_MAX);
+          const { results } = await mutate((id, version) => resolveDuplicateVouchers(id, version, chunk, resolution));
+          results.forEach(({ voucherKey, ok, message }) => {
+            if (!ok) failures[voucherKey] = toDuplicateWording(message);
+          });
+        }
+      } catch (e) {
+        setError(`一鍵處理沒有完成：${toMessage(e)}`);
+      }
+      bumpList();
+      return failures;
+    },
+    [bumpList, mutate],
+  );
+
   // ─── 科目對應 ───────────────────────────────────────────────
 
   const chooseSubject = useCallback(
@@ -488,6 +579,19 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
     [refreshSummary, runJob],
   );
 
+  /** 帳簿有變動的覆寫不會出現在待處理清單，先取消原本的選擇，讓使用者看過最新的同號交易再決定 */
+  const releaseStaleOverwrites = useCallback(
+    async (batchId: string) => {
+      const stale = (await fetchAllVouchers(batchId, 'importable')).filter(v => v.overwriteStale).map(v => v.voucherKey);
+      for (let i = 0; i < stale.length; i += DUPLICATE_BATCH_MAX) {
+        const chunk = stale.slice(i, i + DUPLICATE_BATCH_MAX);
+        await mutate((id, version) => resolveDuplicateVouchers(id, version, chunk, 'clear'));
+      }
+      bumpList();
+    },
+    [bumpList, mutate],
+  );
+
   // ─── 確認匯入 ───────────────────────────────────────────────
 
   /** 確認匯入（或部分失敗後續跑）；全部成功才回傳 true，由呼叫端決定前往下一個精靈步驟 */
@@ -497,26 +601,42 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
     if (!current) return false;
     if (current.status === 'IMPORTED') return true;
     try {
-      const job = confirmFailed ? await retryConfirmApi(current.batchId, current.version) : await confirmBatch(current.batchId, current.version);
-      await runJob(job, confirmFailed ? 'retry' : 'confirm');
+      // frozen 代表已寫入一部分，後端只接受接續；重新整理後 confirmFailed 會不見，所以兩個都要看
+      const retrying = confirmFailed || current.frozen;
+      const job = retrying ? await retryConfirmApi(current.batchId, current.version) : await confirmBatch(current.batchId, current.version);
+      const { result } = await runJob(job, retrying ? 'retry' : 'confirm');
+      if (typeof result?.posted === 'number' && typeof result.skipped === 'number') setImportResult({ posted: result.posted, skipped: result.skipped });
       // 任務結束但批次沒變成已匯入時也要講，不能按了沒反應
       const imported = batchRef.current?.status === 'IMPORTED';
       setConfirmFailed(!imported);
       if (!imported) setError('匯入沒有全部完成，請再按一次「確認匯入」接續未完成的部分。');
       return imported;
     } catch (e) {
-      setConfirmFailed(true);
       setError(toMessage(e));
+      const stale = e instanceof ApiError && e.errorCode === JOURNAL_OVERWRITE_STALE_CODE;
+      if (stale || (e instanceof ApiError && JOURNAL_DUPLICATE_CODES.includes(e.errorCode))) {
+        await reloadBatch(current.batchId).catch(() => undefined);
+        // 確認時才發現還有重複（例如分析後帳簿又有新交易）：帶回檢查頁處理；已寫入一部分的，剩下的也還能改
+        try {
+          if (stale) await releaseStaleOverwrites(current.batchId);
+          save({ stage: 'review' });
+        } catch (releaseError) {
+          setError(toMessage(releaseError));
+        }
+        return false;
+      }
+      setConfirmFailed(true);
       return false;
     }
-  }, [confirmFailed, runJob]);
+  }, [confirmFailed, releaseStaleOverwrites, reloadBatch, runJob, save]);
 
   const importStatus: AsyncStatus = batch?.status === 'IMPORTED' ? 'done' : working === 'confirm' || working === 'retry' ? 'busy' : confirmFailed ? 'error' : 'idle';
   const parseStatus: AsyncStatus = working === 'upload' || working === 'detect' ? 'busy' : batch ? 'done' : 'idle';
 
   const setStage = useCallback((next: ImportStage) => save({ stage: next }), [save]);
 
-  const issueCount = summary?.issueCount ?? 0;
+  // 待處理的傳票以清單為準：摘要只有張數，分不出重複的種類，也沒扣掉已選覆寫的進項
+  const issues = useIssueVouchers(batch && summary && batch.status === 'ANALYZED' ? batch.batchId : null, listStamp);
   const importableCount = summary?.period.importable ?? 0;
 
   return {
@@ -528,6 +648,7 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
     listStamp,
     parseStatus,
     uploadFile,
+    resumedBatchId,
     removeFile,
     columns,
     mapping,
@@ -544,9 +665,12 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
     fixVoucher,
     restoreVoucher,
     restoreAllFixed,
-    issueCount,
+    setDuplicateAction,
+    acknowledgeSimilar,
+    resolveDuplicates,
+    issues,
     importableCount,
-    highIssueRate: importableCount > 0 && issueCount / importableCount > HIGH_ISSUE_RATE,
+    highIssueRate: importableCount > 0 && issues.toFix.length / importableCount > HIGH_ISSUE_RATE,
     chooseSubject,
     acceptSuggestions,
     recognize,
@@ -554,6 +678,7 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
     importStatus,
     confirmFailed,
     confirmImport,
+    importResult,
   };
 }
 

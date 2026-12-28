@@ -37,15 +37,18 @@ const toChoice = (option: SubjectOption): SubjectChoice => ({
 
 interface SubjectMappingProps {
   controller: JournalImportController;
-  /** 回到銀行帳戶步驟新增帳戶（日記帳匯入緊接在銀行帳戶之後，上一步即是） */
+  stepNumber: number;
+  /** 前往新增銀行帳戶 */
   onAddBankAccount: () => void;
+  /** 新增銀行帳戶按鈕旁的說明：會去哪裡、怎麼回來 */
+  addBankAccountHint: string;
 }
 
 /**
- * 檢查結果②：原檔用到的每個會計科目（含銀行存款）都要對應到系統科目。
- * 系統推薦的先帶入並標綠框，使用者可用科目選擇器改選；銀行存款只能選上一步建立銀行帳戶時產生的「銀行存款」子科目。
+ * 檢查結果：原檔用到的每個會計科目（含銀行存款）都要對應到系統科目。
+ * 系統推薦的先帶入並標綠框，使用者可用科目選擇器改選；銀行存款只能選建立銀行帳戶時產生的「銀行存款」子科目。
  */
-export function SubjectMapping({ controller, onAddBankAccount }: SubjectMappingProps) {
+export function SubjectMapping({ controller, stepNumber, onAddBankAccount, addBankAccountHint }: SubjectMappingProps) {
   const { batch, summary, listStamp, chooseSubject, acceptSuggestions, recognize, working } = controller;
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -102,12 +105,12 @@ export function SubjectMapping({ controller, onAddBankAccount }: SubjectMappingP
   return (
     <SectionCard>
       <div className='flex items-center gap-2.5'>
-        <StepNumber value={2} />
+        <StepNumber value={stepNumber} />
         <h2 className='text-base font-semibold text-neutral-dark'>{summary.subjects.total.toLocaleString()} 個會計科目要對應系統科目</h2>
       </div>
       <p className='text-sm leading-relaxed text-neutral-dark'>
         檔案裡用到的每個科目，都要對應到系統的會計科目。系統已自動套用推薦（<strong className='text-semantic-success'>綠框</strong>），您可以直接改選。
-        銀行存款依帳戶分開記，請選擇上一步建立銀行帳戶時產生的「銀行存款」子科目。
+        銀行存款依帳戶分開記，請選擇建立銀行帳戶時產生的「銀行存款」子科目。
       </p>
 
       <div className='flex flex-wrap items-center gap-2'>
@@ -206,7 +209,7 @@ export function SubjectMapping({ controller, onAddBankAccount }: SubjectMappingP
         <Button variant='ghost' size='sm' onClick={onAddBankAccount}>
           找不到銀行子科目？新增銀行帳戶
         </Button>
-        <span className='text-xs text-neutral-mid'>會回到上一步，新增後按「下一步」回來，目前的進度都會保留。</span>
+        <span className='text-xs text-neutral-mid'>{addBankAccountHint}</span>
       </div>
     </SectionCard>
   );

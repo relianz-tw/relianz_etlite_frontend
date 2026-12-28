@@ -1,11 +1,12 @@
 'use client';
 
 import { updateEntrySummary } from '@/api/ledger';
-import Button from '@/components/ui/Button';
+import Button, { buttonClassName } from '@/components/ui/Button';
 import Pagination from '@/components/ui/Pagination';
 import Select from '@/components/ui/Select';
 import ReconDateFilter from '@/features/reconciliation/components/ReconDateFilter';
-import { Download } from 'lucide-react';
+import { Download, Upload } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 import JournalOverviewList from './JournalOverviewList';
 import { useJournalOverview } from './useJournalOverview';
@@ -74,9 +75,15 @@ export default function JournalOverviewView() {
             </h1>
             <p className="mt-1 text-sm text-neutral-mid">所有交易的會計分錄，依傳票日期分組</p>
           </div>
-          <Button variant="ghost" icon={Download} comingSoon="匯出分錄功能尚未開放">
-            匯出 CSV
-          </Button>
+          <div className="flex flex-wrap justify-end gap-3">
+            <Link href="/ledger/journal/import" className={buttonClassName('outline')}>
+              <Upload size={16} />
+              匯入日記帳
+            </Link>
+            <Button variant="ghost" icon={Download} comingSoon="匯出分錄功能尚未開放">
+              匯出 CSV
+            </Button>
+          </div>
         </div>
 
         {/* 篩選列 */}
