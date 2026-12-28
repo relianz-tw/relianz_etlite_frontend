@@ -35,11 +35,21 @@ export interface JournalFieldDef {
   required: boolean;
 }
 
-/** 系統欄位清單（陣列順序即畫面順序）與擇一規則 */
+/** 畫面上的一列：意義相近的欄位放在一起 */
+export interface JournalFieldGroup {
+  id: string;
+  label: string;
+  hint: string;
+  fields: JournalSystemField[];
+}
+
+/** 系統欄位清單、分組與擇一規則 */
 export interface JournalFieldSchema {
   fields: JournalFieldDef[];
   /** 每組是一種寫法：恰好一組要對應完整，其他組完全不能對應 */
   requiredOneOf: JournalSystemField[][];
+  /** 陣列順序即畫面順序 */
+  groups: JournalFieldGroup[];
 }
 
 export interface JournalColumn {
@@ -418,7 +428,7 @@ export function cancelJob(jobId: string): Promise<JournalJob> {
 
 // ─── 欄位、對應、摘要 ─────────────────────────────────────
 
-export function getColumns(batchId: string): Promise<JournalFieldSchema & { columns: JournalColumn[]; version: number; savedAt: string }> {
+export function getColumns(batchId: string): Promise<Omit<JournalFieldSchema, 'groups'> & { groups?: JournalFieldGroup[]; columns: JournalColumn[]; version: number; savedAt: string }> {
   return apiFetch(`${BASE}/batches/${encodeURIComponent(batchId)}/columns${buildQuery({ companyUuid: COMPANY_UUID })}`);
 }
 

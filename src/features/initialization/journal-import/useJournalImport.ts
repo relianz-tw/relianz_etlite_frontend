@@ -45,7 +45,7 @@ import {
 import { initialProgress, watchJob, type JobProgress } from '@/api/journalImportEvents';
 import { ApiError, getFriendlyErrorMessage } from '@/lib/errors';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { detectedMapping, EMPTY_FIELD_SCHEMA, findMappingProblems, toDuplicateWording, type FieldMappingState } from './checks';
+import { defaultFieldGroups, detectedMapping, EMPTY_FIELD_SCHEMA, findMappingProblems, toDuplicateWording, type FieldMappingState } from './checks';
 import type { JournalImportDraft } from './types';
 import { fetchAllVouchers, useIssueVouchers } from './useIssueVouchers';
 
@@ -172,9 +172,9 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
       setSummary(fresh.status === 'ANALYZED' || fresh.status === 'IMPORTED' ? fresh.summary : null);
       let schema = EMPTY_FIELD_SCHEMA;
       if (fresh.columns?.length) {
-        const { fields, requiredOneOf } = await getColumns(id);
-        if (!fields?.length) setError('讀不到系統欄位清單，請稍後重新整理再試。');
-        schema = { fields: fields ?? [], requiredOneOf: requiredOneOf ?? [] };
+        const { fields = [], requiredOneOf = [], groups } = await getColumns(id);
+        if (fields.length === 0) setError('讀不到系統欄位清單，請稍後重新整理再試。');
+        schema = { fields, requiredOneOf, groups: groups?.length ? groups : defaultFieldGroups(fields, requiredOneOf) };
         setFieldSchema(schema);
       }
       if (!mappingDirty.current) {
