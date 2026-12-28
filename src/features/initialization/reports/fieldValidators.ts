@@ -82,11 +82,21 @@ export function getFieldWarning(fieldCode: string, value: string | number | unde
 }
 
 function pickValidator(fieldCode: string): ((value: string) => string | null) | null {
-  if (fieldCode === 'HDR_VAT_NO') return validateTaxId;
-  if (fieldCode === 'HDR_TAX_REG_NO' || fieldCode === 'HDR_WH_TAX_REG_NO') return validateTaxRegNo;
+  // TAX_ID、HDR_TAX_ID、TAX_REG_NO 是登記文件自己的欄位碼
+  if (fieldCode === 'HDR_VAT_NO' || fieldCode === 'HDR_TAX_ID' || fieldCode === 'TAX_ID') return validateTaxId;
+  if (fieldCode === 'TAX_REG_NO' || fieldCode === 'HDR_TAX_REG_NO' || fieldCode === 'HDR_WH_TAX_REG_NO') return validateTaxRegNo;
   if (fieldCode === 'HDR_OWNER_ID' || /^FILER_.*_ID_NO$/.test(fieldCode)) return validateNationalId;
   if (fieldCode === 'ROW_ID_NO') return validateTaxIdOrNationalId;
   if (/PHONE$/.test(fieldCode) || fieldCode === 'HDR_FAX') return validatePhone;
   if (fieldCode === 'HDR_EMAIL') return validateEmail;
   return null;
+}
+
+/** 調節表表一、表二：「其他」是自訂加減項，有金額時同列備註要說明原因 */
+export const OTHER_NOTE_TABLES = ['WH_PAY', 'WH_INCOME'];
+
+/** 「其他」金額不為 0 而備註空白時回提醒；只提醒、不擋下一頁 */
+export function getOtherNoteWarning(otherAmount: number | null, note: string | number | undefined): string | null {
+  if (!otherAmount) return null;
+  return String(note ?? '').trim() === '' ? '「其他」有金額，請於備註說明加減原因' : null;
 }

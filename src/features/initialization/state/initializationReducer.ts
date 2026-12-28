@@ -44,7 +44,7 @@ export interface Partner {
 export type OperatingStatus = 'under_one_year' | 'over_one_year' | null;
 
 /**
- * 14 份申報文件的 formCode（見 reports/formList.ts FORM_LIST，欄位定義由 GET /ael/peit/form/metadata 動態取得）。
+ * 15 份申報文件的 formCode（見 reports/formList.ts FORM_LIST，欄位定義由 GET /ael/peit/form/metadata 動態取得）。
  * CIT_COVER 併入步驟 3 公司資料頁；營所稅其餘各表與依期別展開的 401／403 為步驟 4 逐頁核對（見 reports/reportPages.ts）。
  */
 export type SettlementReportId =
@@ -61,7 +61,8 @@ export type SettlementReportId =
   | 'CIT_SHAREHOLDERS'
   | 'CIT_UNAMORTIZED'
   | 'CIT_WH_RETURN'
-  | 'CIT_DIVIDEND_RETURN';
+  | 'CIT_DIVIDEND_RETURN'
+  | 'CIT_SHARE_TRANSFER';
 
 /** 步驟 4 一個頁面的 key：營所稅為 formCode，401／403 為 `VAT_401:115-3`（見 reports/reportPages.ts） */
 export type ReportKey = string;
@@ -639,8 +640,11 @@ export function initializationReducer(state: InitializationState, action: Initia
         payment: { ...initialState.payment, ...action.payload.payment },
         reportYears: { ...initialState.reportYears, ...action.payload.reportYears },
         vatChoices: { ...initialState.vatChoices, ...action.payload.vatChoices },
-        // 改版前的草稿沒有這個欄位
-        journalImport: { ...EMPTY_JOURNAL_IMPORT_DRAFT, ...action.payload.journalImport },
+        // 改版前的草稿沒有這個欄位；串接後端前的草稿還帶著檔名、欄位對應、補正等舊欄位，只取現在用的兩個
+        journalImport: {
+          stage: action.payload.journalImport?.stage ?? EMPTY_JOURNAL_IMPORT_DRAFT.stage,
+          batchId: action.payload.journalImport?.batchId ?? EMPTY_JOURNAL_IMPORT_DRAFT.batchId,
+        },
       };
     }
 

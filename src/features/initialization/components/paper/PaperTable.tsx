@@ -7,7 +7,9 @@ import type { ReportFieldDef, ReportPaperTableDef, ReportTableColumnDef } from '
 import { RowCards } from '../ReportTable';
 import { computeFieldValue, computeRowFieldValue } from '../../reports/formula';
 import { FieldInput, StoreFieldInput } from './FieldInput';
-import { isFieldShown, usePaperStore } from './PaperStore';
+import { getOtherNoteWarning, OTHER_NOTE_TABLES } from '../../reports/fieldValidators';
+import { FieldWarning } from './FieldWarning';
+import { effectiveNumber, isFieldShown, usePaperStore } from './PaperStore';
 
 /**
  * 這個捲動容器有沒有被內容撐到要左右捲動。
@@ -119,12 +121,21 @@ function Cell({ field, hideCode }: { field: ReportFieldDef; hideCode?: boolean }
   const store = usePaperStore();
   // 對帳模式不顯示紙本代號：格子本身已是狀態卡片，再掛一排編號只是雜訊
   const hasCode = !hideCode && !store.renderValue && (field.officialCode || field.refNo);
+  // 調節表表一、表二的備註格：同列「其他」有金額卻沒寫備註時提醒（對帳頁不提醒）
+  const otherKey = field.key.replace(/_NOTE$/, '_OTHER');
+  const noteWarning =
+    !store.renderValue && field.columnCode === 'NOTE' && field.tableCode && OTHER_NOTE_TABLES.includes(field.tableCode) && store.page.fieldMap[otherKey]
+      ? getOtherNoteWarning(effectiveNumber(otherKey, store), store.get(field.key).value)
+      : null;
   return (
-    <div className={cn('flex items-center gap-1.5', cellMinWidthClass(field))}>
-      {hasCode && <span className='shrink-0 text-[11px] font-bold leading-none text-brand-blue'>{[field.officialCode, field.refNo].filter(Boolean).join(' ')}</span>}
-      <div className='min-w-0 flex-1'>
-        <StoreFieldInput field={field} />
+    <div className={cn('flex flex-col gap-1', cellMinWidthClass(field))}>
+      <div className='flex items-center gap-1.5'>
+        {hasCode && <span className='shrink-0 text-[11px] font-bold leading-none text-brand-blue'>{[field.officialCode, field.refNo].filter(Boolean).join(' ')}</span>}
+        <div className='min-w-0 flex-1'>
+          <StoreFieldInput field={field} />
+        </div>
       </div>
+      {noteWarning && <FieldWarning message={noteWarning} />}
     </div>
   );
 }
@@ -222,11 +233,13 @@ export function PaperTable({ table }: { table: ReportPaperTableDef }) {
   const fixedRows = table.rows.filter(r => (grouped && r.rowNo === 'SUBTOTAL' ? false : store.renderValue ? rowShown(r.rowNo) : true));
   const canCollapse = store.canCollapse && fixedRows.length > ROW_COLLAPSE_THRESHOLD;
   const isCollapsible = (rowNo: string | number) => !TOTAL_ROW_NOS.includes(String(rowNo)) && !rowFilled(rowNo);
-  const visibleRows = canCollapse && !open ? fixedRows.filter(r => !isCollapsible(r.rowNo)) : fixedRows;
+  const collapsedRows = fixedRows.filter(r => !isCollapsible(r.rowNo));
+  // 整張表都沒填而被收合時，至少先露出第一列，使用者才看得到表長什麼樣；其餘照舊收起
+  const visibleRows = canCollapse && !open ? (collapsedRows.length > 0 || store.renderValue ? collapsedRows : fixedRows.slice(0, 1)) : fixedRows;
   const hiddenCount = fixedRows.length - visibleRows.length;
 
   const dataRows = gridRepeatable ? store.rows : [];
-  const showGrid = visibleRows.length > 0 || gridRepeatable;
+  const showGrid = (store.renderValue ? visibleRows.length : fixedRows.length) > 0 || gridRepeatable;
   if (!showGrid && !cardFallback) return null;
 
   // 合併列標題：rowGroup 相同且相鄰的列，第一列放群組格並 rowSpan

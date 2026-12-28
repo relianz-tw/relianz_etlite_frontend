@@ -152,6 +152,10 @@ export interface IdentifiableDocSpec {
   /** 與付款資料比對公司是否同一間時，這份文件上的統編與名稱欄位碼 */
   identity: { taxId: string; companyName: string };
   summaryGroups: { title: string; keys: string[] }[];
+  /** 沒填就擋住登記文件頁「下一頁」的欄位 */
+  requiredKeys: string[];
+  /** 文件欄位 ← 付款資料：欄位空白時先帶入 */
+  fromPayment: Record<string, keyof InitializationState['payment']>;
   rowSection?: DocRowSection;
   /** 摘要卡底部固定要講的那句（資料會帶去哪裡） */
   summaryNote: string;
@@ -167,6 +171,8 @@ const COMPANY_REGISTRATION_SPEC: IdentifiableDocSpec = {
   toCompany: REGISTRATION_TO_COMPANY,
   identity: { taxId: 'HDR_TAX_ID', companyName: 'NAME_ZH' },
   summaryGroups: REGISTRATION_SUMMARY_GROUPS,
+  requiredKeys: ['HDR_TAX_ID', 'NAME_ZH', 'REPRESENTATIVE', 'ADDR'],
+  fromPayment: { HDR_TAX_ID: 'taxId', NAME_ZH: 'companyName', REPRESENTATIVE: 'representative', ADDR: 'address' },
   rowSection: {
     title: '董事監察人名單',
     columnKeys: OFFICER_COLUMN_KEYS,
@@ -201,6 +207,8 @@ const COMMERCIAL_TRANSCRIPT_SPEC: IdentifiableDocSpec = {
     { title: '商業基本資料', keys: ['BUSINESS_NAME', 'TAX_ID', 'ADDRESS', 'RESPONSIBLE_PERSON', 'ORGANIZATION', 'REGISTRATION_STATUS'] },
     { title: '登記與資本額', keys: ['ESTABLISHED_ON', 'LAST_APPROVED_ON', 'LAST_APPROVAL_DOC_NO', 'CAPITAL', 'RESPONSIBLE_CAPITAL'] },
   ],
+  requiredKeys: ['TAX_ID', 'BUSINESS_NAME', 'RESPONSIBLE_PERSON', 'ADDRESS'],
+  fromPayment: { TAX_ID: 'taxId', BUSINESS_NAME: 'companyName', RESPONSIBLE_PERSON: 'representative', ADDRESS: 'address' },
   rowSection: {
     title: '合夥人',
     columnKeys: ['ROW_PARTNER_NAME', 'ROW_CAPITAL'],
@@ -233,6 +241,8 @@ const INVOICE_PURCHASE_CERT_SPEC: IdentifiableDocSpec = {
   },
   identity: { taxId: 'TAX_ID', companyName: 'BUSINESS_NAME' },
   summaryGroups: [{ title: '購票證資料', keys: ['BUSINESS_NAME', 'TAX_ID', 'TAX_REG_NO', 'REPRESENTATIVE', 'ADDRESS', 'EFFECTIVE_ON'] }],
+  requiredKeys: ['TAX_ID', 'BUSINESS_NAME', 'TAX_REG_NO', 'REPRESENTATIVE', 'ADDRESS'],
+  fromPayment: { TAX_ID: 'taxId', BUSINESS_NAME: 'companyName', REPRESENTATIVE: 'representative', ADDRESS: 'address' },
   summaryNote: '這些資料會自動帶入後面的公司資料，稅籍編號也會補進申報書封面，之後仍可修改。',
 };
 
@@ -245,4 +255,10 @@ export const IDENTIFIABLE_DOCS: Record<string, IdentifiableDocSpec> = {
 
 export function getIdentifiableDoc(docCode: string): IdentifiableDocSpec | undefined {
   return IDENTIFIABLE_DOCS[docCode];
+}
+
+/** 必填但還空白的欄位碼 */
+export function missingRequiredKeys(spec: IdentifiableDocSpec, reports: InitializationState['reports']): string[] {
+  const fields = reports[spec.formCode]?.fields ?? {};
+  return spec.requiredKeys.filter(key => String(fields[key]?.value ?? '').trim() === '');
 }

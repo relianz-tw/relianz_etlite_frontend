@@ -99,12 +99,12 @@ function collapsedSections(sections: MetadataSection[], metaByCode: Map<string, 
 
 type StateRow = Record<string, ReportField>;
 
-/** 一般可重複列（投資人、股東、未攤銷）：整列都沒填的空白列不送；列序保留畫面順序，從 0 起（規格 rowIndex ≥ 0） */
-function buildPlainRows(stateRows: StateRow[], metaByCode: Map<string, MetadataField>): ConfirmRow[] {
+/** 一般可重複列（投資人、股東、未攤銷）：整列都沒填的空白列不送；列序保留畫面順序，預設從 0 起（規格 rowIndex ≥ 0） */
+function buildPlainRows(stateRows: StateRow[], metaByCode: Map<string, MetadataField>, firstRowIndex = 0): ConfirmRow[] {
   const rows: ConfirmRow[] = [];
   stateRows.forEach((row, index) => {
     const fields = toConfirmFields(metaByCode, row, true);
-    if (fields.length > 0) rows.push({ rowIndex: index, fields });
+    if (fields.length > 0) rows.push({ rowIndex: firstRowIndex + index, fields });
   });
   return rows;
 }
@@ -199,7 +199,10 @@ export async function buildConfirmForms(state: InitializationState): Promise<Con
       const metaByCode = new Map(meta.fields.map(f => [f.fieldCode, f]));
       const report = state.reports[source.reportKey];
 
-      const rows: ConfirmRow[] = metaByCode.has('ROW_LINE_TYPE') ? buildLineTypedRows(report?.rows ?? [], metaByCode, meta) : buildPlainRows(report?.rows ?? [], metaByCode);
+      const rows: ConfirmRow[] = metaByCode.has('ROW_LINE_TYPE')
+        ? buildLineTypedRows(report?.rows ?? [], metaByCode, meta)
+        : // 股份轉讓通報表沒填項次時，後端拿 rowIndex 當項次，必須大於 0
+        buildPlainRows(report?.rows ?? [], metaByCode, source.formCode === 'CIT_SHARE_TRANSFER' ? 1 : 0);
 
       return {
         formCode: source.formCode,

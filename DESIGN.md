@@ -489,6 +489,10 @@ Active / hover：文字 #005FA2（城信藍）+ 背景 #EAE5E3（surface-cream�
   外觀與一般子項目相同（縮排、SquarePlus 圖示、hover 樣式）
   差異僅在點擊後開啟彈窗（如「新增交易」開 Choice Modal）而非導頁；語意上為 <button> 而非 <a>
 
+限定入口項目（restricted item）：只在特定條件或時機才需要使用的功能入口（如「盈餘分配」，累計盈餘 > 0 才適用）
+  外觀與一般子項目相同，另加 1px 虛線框：border-dashed border-neutral-blue-gray（#9AA7B9），
+  滑鼠停留以 title 說明限定條件；與 Coming Soon（尚未開放、不可點）區分——限定入口可點擊
+
 下拉子項目：向下展開於父項目下方，縮排 + 左側 1px #EAE5E3 分隔線
 圖示：一律 lucide-react
 

@@ -15,6 +15,7 @@ const SIDEBAR_MAX_WIDTH = 400;
 // 不套用側欄殼層的公開頁面（免登入簽署頁、全螢幕嚮導版型等）
 const SHELL_FREE_PATH_PREFIXES = [
   "/withholding/labor/sign", // 勞報單對外免登入簽署頁
+  "/withholding/earnings-distribution/sign", // 盈餘分配議事錄董事免登入簽署頁
   "/onboarding", // 客戶開通引導流程：全螢幕嚮導版型，含 /onboarding/payment/*
   "/initialization", // 開帳精靈：全螢幕嚮導版型，付款完成後、進系統前的公司資料與期初設定
   "/test", // 開發用測試頁（如原件座標測試），不需要側欄

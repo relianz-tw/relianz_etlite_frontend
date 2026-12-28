@@ -1,16 +1,17 @@
 'use client';
 
-import { useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { useInitialization } from '../state/InitializationContext';
-import { useRegistrationIdentify } from '../hooks/useRegistrationIdentify';
+import { syncDocValues, useRegistrationIdentify } from '../hooks/useRegistrationIdentify';
 import { PARTNERSHIP_AGREEMENT_CODE, classifyEntity, inferOrgType, registrationDocsFor } from '../reports/registrationDocs';
-import { IDENTIFY_MAX_SIZE_MB, ORG_TYPE_LABEL, getIdentifiableDoc, hasRegistrationData } from '../reports';
-import { RegistrationMismatchDialog } from './RegistrationMismatchDialog';
+import { IDENTIFY_MAX_SIZE_MB, ORG_TYPE_LABEL, getIdentifiableDoc, missingRequiredKeys } from '../reports';
+import { MismatchAlert } from './MismatchAlert';
 import { RegistrationSummaryCard } from './RegistrationSummaryCard';
 import { StepPageHeader } from '@/components/initialization/StepPageHeader';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import SectionCard from '@/components/ui/SectionCard';
+import SegmentedControl from '@/components/ui/SegmentedControl';
 import { CircleCheck, FileText, Loader2, Trash2, TriangleAlert, Upload } from 'lucide-react';
 
 /** 與辨識 API 的上限一致（IDENTIFY_MAX_SIZE_MB），登記事項表才不會傳得進來卻辨識不了 */
@@ -22,14 +23,15 @@ const KIND_LABEL = { company: '公司', business: '商號' } as const;
 export function RegistrationDocsPage() {
   const { state, dispatch } = useInitialization();
   const identify = useRegistrationIdentify();
-  const nav = { onPrev: () => dispatch({ type: 'PREV_STEP' }), onNext: () => dispatch({ type: 'NEXT_STEP' }), nextLabel: '下一頁' };
-
-  // 公司或商號由付款資料的公司名稱判斷；判斷不出來就列全部
-  const kind = classifyEntity(state.payment.companyName);
+  // 公司或商號由付款資料的公司名稱判斷；判斷不出來（沒有名稱）就讓使用者自己選公司型態
+  const nameKind = classifyEntity(state.payment.companyName);
+  const chosenKind = !state.orgType ? null : state.orgType === 'share' || state.orgType === 'limited' ? 'company' : 'business';
+  const kind = nameKind ?? chosenKind;
+  const isShare = nameKind ? state.payment.companyName.includes('股份有限公司') : state.orgType === 'share';
   // 股東名簿只有股份有限公司要，判準與 inferOrgType 一樣看公司名稱
-  const docs = registrationDocsFor(kind, state.registrationFiles, state.payment.companyName.includes('股份有限公司'));
+  const docs = registrationDocsFor(kind, state.registrationFiles, isShare);
 
-  // 還判斷不出公司或商號時列的是兩類文件的聯集，標必填會誤導（公司不需要商業抄本），所以只有判定出來才標
+  // 還沒選公司型態時列的是兩類文件的聯集，標必填會誤導（公司不需要商業抄本），所以只有判定出來才標
   const showMarks = !!kind;
   const requiredDocs = docs.filter(doc => !doc.optional);
   const requiredReady = requiredDocs.filter(doc => state.registrationFiles[doc.code]).length;
@@ -42,6 +44,53 @@ export function RegistrationDocsPage() {
         ? `必填 ${requiredReady} / ${requiredDocs.length} 份已上傳・另有 ${optionalPending} 份選填未傳`
         : `必填 ${requiredReady} / ${requiredDocs.length} 份已上傳`;
 
+  // 付款資料有的欄位先帶進可辨識文件（只補空白）；刪除文件後也會重新帶入
+  useEffect(() => {
+    for (const doc of docs) {
+      const spec = getIdentifiableDoc(doc.code);
+      if (!spec) continue;
+      for (const [key, from] of Object.entries(spec.fromPayment)) {
+        const value = state.payment[from].trim();
+        if (!value || (state.reports[spec.formCode]?.fields[key]?.value ?? '') !== '') continue;
+        dispatch({ type: 'SET_REPORT_FIELD', payload: { reportId: spec.formCode, key, value } });
+      }
+    }
+    // docs 每次 render 都是新陣列；依賴列出清空欄位的來源即可（只在進頁與換文件時帶，手動清空不會被立刻填回）
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, isShare, state.registrationFiles]);
+
+  // 必填只看這一類清單本身（另一類補進來的已上傳文件不擋）
+  const mustDocs = kind ? registrationDocsFor(kind, {}, isShare).filter(doc => !doc.optional) : [];
+  const missingFiles = mustDocs.filter(doc => !state.registrationFiles[doc.code]).length;
+  const incompleteDoc = mustDocs.find(doc => {
+    const spec = getIdentifiableDoc(doc.code);
+    return !!spec && missingRequiredKeys(spec, state.reports).length > 0;
+  });
+  const recognizingAny = docs.some(doc => identify.stateOf(doc.code).status === 'recognizing');
+  const blockedHint = !kind
+    ? '請先選擇公司型態'
+    : missingFiles > 0 ? `還有 ${missingFiles} 份必填文件未上傳` : incompleteDoc ? `「${incompleteDoc.title}」還有必填欄位未填` : undefined;
+
+  const handleNext = () => {
+    // 沒動過的預帶值還沒寫到封面與公司資料，離開前補上（只補空白）
+    for (const doc of docs) {
+      const spec = getIdentifiableDoc(doc.code);
+      const report = spec && state.reports[spec.formCode];
+      if (!spec || !report) continue;
+      const toValues = (row: typeof report.fields) => Object.fromEntries(Object.entries(row).map(([key, field]) => [key, field.value]));
+      syncDocValues(spec, toValues(report.fields), report.rows.map(toValues), state, dispatch, true);
+    }
+    dispatch({ type: 'NEXT_STEP' });
+  };
+
+  const nav = {
+    onPrev: () => dispatch({ type: 'PREV_STEP' }),
+    onNext: handleNext,
+    nextLabel: '下一頁',
+    nextDisabled: !!blockedHint || recognizingAny,
+    hint: blockedHint,
+  };
+
   /** 合夥契約有沒有上傳會改變商號的組織型態預選（公司名稱判得出公司時，推論結果與它無關） */
   const inferFromFiles = (hasPartnershipAgreement: boolean) =>
     dispatch({ type: 'INFER_ORG_TYPE', payload: inferOrgType(state.payment.companyName, hasPartnershipAgreement) });
@@ -50,18 +99,30 @@ export function RegistrationDocsPage() {
     <>
       <StepPageHeader kicker='登記資料' title='上傳登記文件' badges={['客戶提供']} nav={nav}>
         <p className='text-sm text-neutral-mid'>
-          請上傳您有的最新登記文件，供事務所核對公司（行號）資料。檔案格式 PDF 或圖片，{MAX_SIZE_MB}MB 以內。
-          其中登記事項表、商業抄本與統一發票購票證上傳後會自動辨識，公司資料、董監事（合夥人）名單與稅籍編號會帶入後面的頁面。
+          請上傳下列最新登記文件，供事務所核對公司（行號）資料。檔案格式 PDF 或圖片，{MAX_SIZE_MB}MB 以內。
+          其中登記事項表、商業抄本與統一發票購票證上傳後會自動辨識並帶入欄位，董監事（合夥人）名單與稅籍編號會帶入後面的頁面。
         </p>
+        {!nameKind && (
+          <div className='flex flex-col gap-2 rounded-md bg-surface-cream p-3'>
+            <p className='text-[13px] text-neutral-mid'>無法從公司名稱判斷型態，請選擇公司型態，下方會列出需要的文件。</p>
+            <SegmentedControl
+              fit
+              // 還沒選時給空字串，四個選項都不亮
+              value={state.orgType ?? ''}
+              options={(Object.entries(ORG_TYPE_LABEL) as [string, string][]).map(([value, label]) => ({ value, label }))}
+              onChange={value => dispatch({ type: 'SET_ORG_TYPE', payload: value as keyof typeof ORG_TYPE_LABEL })}
+            />
+          </div>
+        )}
         {/* 依公司名稱判定公司或商號，決定下面列哪幾份文件；判定結果與修正入口收在同一塊，見 DESIGN.md「情境摘要區塊」 */}
-        {kind && (
+        {nameKind && (
           <div className='flex flex-col gap-3 rounded-md bg-surface-cream p-3'>
             <p className='text-[13px] text-neutral-mid'>
               依公司名稱<span className='font-bold text-neutral-dark'>「{state.payment.companyName}」</span>
-              列出<span className='font-bold text-neutral-dark'>{KIND_LABEL[kind]}</span>需要的文件。名稱有誤請回上一頁修改。
+              列出<span className='font-bold text-neutral-dark'>{KIND_LABEL[nameKind]}</span>需要的文件。名稱有誤請回上一頁修改。
             </p>
             {/* 獨資與合夥從名稱分不出來，唯一的判準是最下面那份合夥契約 */}
-            {kind === 'business' && (
+            {nameKind === 'business' && (
               <p className='text-[13px] text-neutral-mid'>
                 目前視為<span className='font-bold text-neutral-dark'>{ORG_TYPE_LABEL[state.orgType === 'partnership' ? 'partnership' : 'sole']}</span>
                 。合夥請上傳最下方的「最新合夥契約」，上傳後會改為合夥商號。
@@ -78,7 +139,7 @@ export function RegistrationDocsPage() {
             const spec = doc.identifiable ? getIdentifiableDoc(doc.code) : undefined;
             const docState = identify.stateOf(doc.code);
             const recognizing = docState.status === 'recognizing';
-            const showSummary = !!spec && !!state.registrationFiles[doc.code] && hasRegistrationData(state.reports, spec.formCode);
+            const conflictRows = identify.conflictsOf(doc.code);
             return (
               <DocRow
                 key={doc.code}
@@ -95,7 +156,10 @@ export function RegistrationDocsPage() {
                 onClear={() => {
                   dispatch({ type: 'SET_REGISTRATION_FILE', payload: { docType: doc.code, fileName: null } });
                   // 連同辨識結果一併丟棄，卡片才不會留著一份沒有來源的資料；已帶到後面頁面的值不回收
-                  if (spec) dispatch({ type: 'CLEAR_REPORT', payload: { reportId: spec.formCode } });
+                  if (spec) {
+                    dispatch({ type: 'CLEAR_REPORT', payload: { reportId: spec.formCode } });
+                    identify.clear(doc.code);
+                  }
                   if (doc.code === PARTNERSHIP_AGREEMENT_CODE) inferFromFiles(false);
                 }}
                 extra={
@@ -107,7 +171,14 @@ export function RegistrationDocsPage() {
                           <span>{docState.message}</span>
                         </p>
                       )}
-                      {showSummary && <RegistrationSummaryCard spec={spec} />}
+                      {conflictRows.length > 0 && (
+                        <MismatchAlert
+                          title={`這份文件有${conflictRows.length > 1 ? '幾個' : '一個'}地方跟原本的資料不一樣，請確認是不是傳錯文件：`}
+                          rows={conflictRows}
+                          note='欄位已改用文件上的內容，如有誤可直接修改。'
+                        />
+                      )}
+                      <RegistrationSummaryCard spec={spec} uploaded={!!state.registrationFiles[doc.code]} />
                     </>
                   )
                 }
@@ -116,8 +187,6 @@ export function RegistrationDocsPage() {
           })}
         </div>
       </SectionCard>
-
-      <RegistrationMismatchDialog mismatch={identify.mismatch} onResolve={identify.resolveMismatch} />
     </>
   );
 }

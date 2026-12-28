@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { getIdentifyErrorMessage, identifyCit } from '@/api/peit';
 import { toJpegFile } from '@/lib/imageToJpeg';
 import { normalizeDateToIso } from '@/lib/utils';
@@ -11,6 +11,7 @@ import {
   COMPANY_REGISTRATION_KEY,
   IDENTIFY_MAX_SIZE_MB,
   REGISTRATION_OFFICER_TO_COVER,
+  buildReportPage,
   getIdentifiableDoc,
   isMaskedValue,
   getCurrentOpenYear,
@@ -21,10 +22,7 @@ import {
   type IdentifiableDocSpec,
 } from '../reports';
 import { toRowValues, toValueMap } from '../reports/identifiedValues';
-import { classifyEntity, inferOrgType } from '../reports/registrationDocs';
-import type { RegistrationMismatch } from '../components/RegistrationMismatchDialog';
 import { loadFormMetadata } from './useFormMetadata';
-import { toast } from 'sonner';
 
 const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'heic', 'heif'];
 
@@ -47,10 +45,10 @@ export interface RegistrationIdentify {
   stateOf: (docCode: string) => DocIdentifyState;
   /** 辨識一份登記文件並把結果帶進後面的頁面；非 PDF／圖片或不是可辨識文件直接略過 */
   run: (docCode: string, file: File) => Promise<void>;
-  /** 辨識到的公司與付款資料不一致時的對照內容，沒有就是 null */
-  mismatch: RegistrationMismatch | null;
-  /** 使用者的選擇：改用文件上的資料，或保留目前的 */
-  resolveMismatch: (useDocument: boolean) => void;
+  /** 某份文件辨識值與原本欄位值不同的項目（欄位已改用文件值） */
+  conflictsOf: (docCode: string) => string[];
+  /** 刪除文件時清掉它的提示 */
+  clear: (docCode: string) => void;
 }
 
 /** 比對用：去掉所有空白再比，排版差異不算不吻合 */
@@ -69,7 +67,10 @@ function squash(value: string | number | undefined): string {
 export function useRegistrationIdentify(): RegistrationIdentify {
   const { state, dispatch } = useInitialization();
   const [docStates, setDocStates] = useState<Record<string, DocIdentifyState>>({});
-  const [mismatch, setMismatch] = useState<RegistrationMismatch | null>(null);
+  const [conflicts, setConflicts] = useState<Record<string, string[]>>({});
+  // 辨識要等好幾秒，期間使用者可能改過欄位，比對與帶入都要讀最新的 state
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   const setDocState = (docCode: string, next: DocIdentifyState) => setDocStates(prev => ({ ...prev, [docCode]: next }));
   const stateOf = (docCode: string) => docStates[docCode] ?? IDLE;
@@ -87,6 +88,7 @@ export function useRegistrationIdentify(): RegistrationIdentify {
     }
 
     setDocState(docCode, { status: 'recognizing', message: '' });
+    setConflicts(prev => ({ ...prev, [docCode]: [] }));
     try {
       // PNG、HEIC 先轉成 JPG 再送。上傳當下已擋過大小，這裡再測一次轉檔後的實際檔案（轉檔可能變大）
       const file = isImage ? await toJpegFile(originalFile) : originalFile;
@@ -98,7 +100,7 @@ export function useRegistrationIdentify(): RegistrationIdentify {
       // 辨識需帶開帳民國年，但這一步還沒選（步驟 4 才選），一律退回依日期推算的當期年度
       const openingYear = state.openYear ?? getCurrentOpenYear(resolveToday(state.simulatedDate));
       // 欄位標籤要等 metadata 才畫得出摘要卡，先一起撈進快取；撈失敗不能擋住資料帶入
-      const [result] = await Promise.all([identifyCit(file, openingYear), loadFormMetadata(spec.formNo, spec.formYear).catch(() => null)]);
+      const [result, metadata] = await Promise.all([identifyCit(file, openingYear), loadFormMetadata(spec.formNo, spec.formYear).catch(() => null)]);
 
       const form = result.forms.find(f => f.formCode === spec.formCode);
       // 後端還沒把這份文件加進 identify 回應時也會走到這裡，當成「沒辨識到」而不是錯誤
@@ -115,25 +117,29 @@ export function useRegistrationIdentify(): RegistrationIdentify {
       // 一份文件的各組明細列混在同一個扁平陣列裡，只留這份文件用得到的那一組（見 pickRowsByKeys）
       const rows = spec.rowSection ? pickRowsByKeys(toRowValues(form.rows), spec.rowSection.matchKeys) : [];
 
+      const latest = stateRef.current;
+      const fieldMap = metadata ? buildReportPage(metadata).fieldMap : {};
+      const previous = latest.reports[spec.formCode]?.fields ?? {};
+      const differs = spec.summaryGroups
+        .flatMap(group => group.keys)
+        .flatMap(key => {
+          const before = squash(previous[key]?.value);
+          const after = squash(values[key]);
+          if (!before || !after || before === after) return [];
+          return [`${fieldMap[key]?.label ?? key}：這份文件「${values[key]}」／原本「${previous[key]?.value}」`];
+        });
+      setConflicts(prev => ({ ...prev, [docCode]: differs }));
+
       // 共用的公司識別欄位挑掉後才送 APPLY_IDENTIFIED_FORM，避免 aiFilled 散到每一張結算表
       dispatch({ type: 'APPLY_IDENTIFIED_FORM', payload: { reportId: spec.formCode, fields: withoutSharedFields(values), rows } });
 
-      // 這幾個都只補空白，不會蓋掉付款資料，所以不必等使用者決定、先帶入沒關係
-      applyToCover(spec, values, rows, state, dispatch);
-      applyToCompany(spec, values, state, dispatch);
+      // 封面與公司資料以文件值為準
+      syncDocValues(spec, values, rows, latest, dispatch);
       if (spec.formCode === COMPANY_REGISTRATION_KEY) applyToInvestors(rows, state, dispatch);
       if (spec.formCode === COMMERCIAL_TRANSCRIPT_KEY) {
         applyEstablishYear(values, state, dispatch);
         applyToPartners(values, rows, state, dispatch);
       }
-
-      // 文件上的公司和系統登記的不是同一間時事後詢問；付款資料那一欄是空的就沒有基準，不比
-      const document = { taxId: String(values[spec.identity.taxId] ?? ''), companyName: String(values[spec.identity.companyName] ?? '') };
-      const system = { taxId: state.payment.taxId, companyName: state.payment.companyName };
-      const differs =
-        (!!system.taxId && !!document.taxId && squash(system.taxId) !== squash(document.taxId)) ||
-        (!!system.companyName && !!document.companyName && squash(system.companyName) !== squash(document.companyName));
-      setMismatch(differs ? { system, document } : null);
 
       setDocState(docCode, IDLE);
     } catch (err) {
@@ -141,47 +147,46 @@ export function useRegistrationIdentify(): RegistrationIdentify {
     }
   };
 
-  /** 改用文件上的資料：付款資料與封面都以文件為準改寫（這裡是刻意覆蓋，不是只補空白） */
-  const resolveMismatch = (useDocument: boolean) => {
-    const current = mismatch;
-    setMismatch(null);
-    if (!useDocument || !current) return;
-    const { taxId, companyName } = current.document;
-    dispatch({ type: 'SET_PAYMENT_INFO', payload: { ...(taxId ? { taxId } : {}), ...(companyName ? { companyName } : {}) } });
-    if (taxId) dispatch({ type: 'SET_REPORT_FIELD', payload: { reportId: 'CIT_COVER', key: 'HDR_VAT_NO', value: taxId } });
-    if (companyName) dispatch({ type: 'SET_REPORT_FIELD', payload: { reportId: 'CIT_COVER', key: 'HDR_COMPANY_NAME', value: companyName } });
-    dispatch({ type: 'SET_COMPANY', payload: { ...(taxId ? { taxId } : {}), ...(companyName ? { name: companyName } : {}) } });
-    // 公司／商號的分類若跟著翻面，下方的文件清單會整組換掉，不講一聲使用者會以為畫面壞了
-    if (companyName && classifyEntity(companyName) !== classifyEntity(current.system.companyName)) {
-      dispatch({ type: 'INFER_ORG_TYPE', payload: inferOrgType(companyName, !!state.registrationFiles.PARTNERSHIP_AGREEMENT) });
-      toast('已依文件上的公司名稱調整需要上傳的文件清單');
-    }
+  const conflictsOf = (docCode: string) => conflicts[docCode] ?? [];
+  const clear = (docCode: string) => {
+    setConflicts(prev => ({ ...prev, [docCode]: [] }));
+    setDocState(docCode, IDLE);
   };
 
-  return { stateOf, run, mismatch, resolveMismatch };
+  return { stateOf, run, conflictsOf, clear };
 }
 
 type Dispatch = ReturnType<typeof useInitialization>['dispatch'];
 
 /**
- * 寫進封面的共用公司識別欄位（只補空白）。SET_REPORT_FIELD 以 aiFilled=false 寫入，
- * 並由 setReportFieldSynced 自動推播到其餘每一張報表，不需要另外接線。
+ * 把登記文件的值寫到封面與 state.company（未滿一年那條路線沒有封面，直接讀 company）。
+ * 預設以文件值覆蓋；onlyBlank 只補空白，用在離開頁面時補上沒動過的預帶值，避免蓋掉後面頁面改過的內容。
+ * 封面以 SET_REPORT_FIELD（aiFilled=false）寫入，會自動推播到其餘報表。
  */
-function applyToCover(
+export function syncDocValues(
   spec: IdentifiableDocSpec,
   values: Record<string, string | number>,
   rows: Record<string, string | number>[],
   state: InitializationState,
-  dispatch: Dispatch
+  dispatch: Dispatch,
+  onlyBlank = false
 ) {
   const cover = state.reports.CIT_COVER?.fields ?? {};
+  const writeCover = (key: string, value: string | number) => {
+    const current = cover[key]?.value ?? '';
+    // 遮蔽值（F12617****）不能蓋掉完整值
+    if (current !== '' && (onlyBlank ? !isMaskedValue(current) : isMaskedValue(value))) return;
+    if (current !== value) dispatch({ type: 'SET_REPORT_FIELD', payload: { reportId: 'CIT_COVER', key, value } });
+  };
 
-  for (const [from, to] of Object.entries(spec.toCover)) {
-    const value = values[from];
-    if (value === undefined || value === '') continue;
-    if ((cover[to]?.value ?? '') !== '') continue;
-    dispatch({ type: 'SET_REPORT_FIELD', payload: { reportId: 'CIT_COVER', key: to, value } });
+  const patch: Partial<InitializationState['company']> = {};
+  for (const [from, value] of Object.entries(values)) {
+    if (value === '') continue;
+    if (spec.toCover[from]) writeCover(spec.toCover[from], value);
+    const companyKey = spec.toCompany[from];
+    if (companyKey && (!onlyBlank || state.company[companyKey] === '')) patch[companyKey] = String(value);
   }
+  if (Object.keys(patch).length > 0) dispatch({ type: 'SET_COMPANY', payload: patch });
 
   // 登記事項表限定：負責人的身分證字號與住居所在董監事名單裡（姓名與 REPRESENTATIVE 相同的那一列），不是固定欄位
   if (spec.formCode !== COMPANY_REGISTRATION_KEY) return;
@@ -189,23 +194,8 @@ function applyToCover(
   const ownerRow = representative ? rows.find(row => String(row.ROW_NAME ?? '').trim() === representative) : undefined;
   for (const [from, to] of Object.entries(REGISTRATION_OFFICER_TO_COVER)) {
     const value = ownerRow?.[from];
-    if (value === undefined || value === '') continue;
-    // 封面這兩格的原件常是遮蔽的（F12617****），登記表的完整值一律蓋過去
-    const current = cover[to]?.value ?? '';
-    if (current !== '' && !isMaskedValue(current)) continue;
-    dispatch({ type: 'SET_REPORT_FIELD', payload: { reportId: 'CIT_COVER', key: to, value } });
+    if (value !== undefined && value !== '') writeCover(to, value);
   }
-}
-
-/** 未滿一年那條路線沒有封面，公司資料直接讀 state.company，所以同一份值也補一次（只補空白） */
-function applyToCompany(spec: IdentifiableDocSpec, values: Record<string, string | number>, state: InitializationState, dispatch: Dispatch) {
-  const patch: Partial<InitializationState['company']> = {};
-  for (const [from, to] of Object.entries(spec.toCompany)) {
-    const value = values[from];
-    if (value === undefined || value === '' || state.company[to] !== '') continue;
-    patch[to] = String(value);
-  }
-  if (Object.keys(patch).length > 0) dispatch({ type: 'SET_COMPANY', payload: patch });
 }
 
 /**

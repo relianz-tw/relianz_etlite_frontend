@@ -156,3 +156,9 @@ tailwind.config.js        # 設計 token（colors/screens/fontFamily 等）
 1. `npm run dev` 本地開發
 2. `npm run build` 驗證編譯通過
 3. 修改樣式前先確認 `DESIGN.md` 與 `tailwind.config.js` 是否已有對應 token，沒有則先擴充規範再實作
+
+## 瀏覽器驗證
+
+- UI 有變更時，回報完成前要在瀏覽器（claude-in-chrome 或 Playwright）打開受影響的頁面確認結果，包含一個失敗情境。
+- 需要登入、部署或缺資料而無法驗證時，請我登入，或明確列出哪些項目沒有驗證。
+- 不要自己輸入任何帳號密碼。

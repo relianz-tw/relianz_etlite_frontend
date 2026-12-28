@@ -101,7 +101,9 @@ function AmountRows({ rows }: { rows: ReportRowDef[] }) {
   };
   const collapsible = (r: ReportRowDef) => !hasAmount(r.main) && !(r.adj && hasAmount(r.adj));
   const canCollapse = store.canCollapse && shown.length > store.collapseThreshold;
-  const visible = canCollapse && !open ? shown.filter(r => !collapsible(r)) : shown;
+  const keptRows = shown.filter(r => !collapsible(r));
+  // 開帳頁整區都沒金額而被收合時，至少先露出第一列，不要只剩一顆展開按鈕；對帳頁維持只列有數字的
+  const visible = canCollapse && !open ? (keptRows.length > 0 || store.renderValue ? keptRows : shown.slice(0, 1)) : shown;
   const hiddenCount = shown.length - visible.length;
 
   const valueWidth = store.valueWidthClass ?? (hasPairs ? '170px' : '240px');

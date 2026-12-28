@@ -4,6 +4,7 @@ import { useInitialization } from '../state/InitializationContext';
 import { useFormMetadata } from '../hooks/useFormMetadata';
 import { getFormItem, omitFields, type VatFormCode, isPageFilled, lockedCoverValues, resolveReportPage, type ReportPageSpec } from '../reports';
 import { BALANCE_SHEET_DATE_FIELD_KEY, getBalanceSheetDateLabel, getBalanceSheetDateValue, getBalanceSheetDateYear } from '../reports/balanceSheetLayout';
+import { MismatchAlert } from './MismatchAlert';
 import { FormPaperPreview } from './FormPaperPreview';
 import { ReferenceLayout } from './ReferencePanel';
 import { useReference } from '../reference/ReferenceContext';
@@ -16,7 +17,7 @@ import { PaperStoreProvider } from './paper/PaperStore';
 import { useInitPaperStore } from './paper/useInitPaperStore';
 import { VatResultCard } from './VatResultCard';
 import { VatPeriodPicker } from './VatPeriodPicker';
-import { Info, TriangleAlert } from 'lucide-react';
+import { Info } from 'lucide-react';
 import { ReportTable } from './ReportTable';
 import { StepPageHeader } from '@/components/initialization/StepPageHeader';
 import type { StepProgressValue } from '@/components/initialization/StepProgress';
@@ -257,20 +258,11 @@ export function ReportPageView({ spec, taxYear, kicker, progress, showIdentify, 
       </StepPageHeader>
 
       {mismatchRows.length > 0 ? (
-        <div role='alert' className='flex items-start gap-2.5 rounded-lg border border-semantic-error/40 bg-semantic-error/5 px-4 py-3'>
-          <TriangleAlert size={18} className='mt-0.5 shrink-0 text-semantic-error' />
-          <div className='flex min-w-0 flex-col gap-1 text-sm text-neutral-dark'>
-            <p>這一頁有{mismatchRows.length > 1 ? '幾個' : '一個'}地方對不上，請確認是不是傳錯文件：</p>
-            <ul className='flex flex-col gap-0.5'>
-              {mismatchRows.map(row => (
-                <li key={row} className='break-words'>
-                  {row}
-                </li>
-              ))}
-            </ul>
-            {lockedKeys.length > 0 && <p className='text-[13px] text-neutral-mid'>畫面上保留的是登記事項表的內容。{LOCKED_FIELDS_NOTE}</p>}
-          </div>
-        </div>
+        <MismatchAlert
+          title={`這一頁有${mismatchRows.length > 1 ? '幾個' : '一個'}地方對不上，請確認是不是傳錯文件：`}
+          rows={mismatchRows}
+          note={lockedKeys.length > 0 ? `畫面上保留的是登記事項表的內容。${LOCKED_FIELDS_NOTE}` : undefined}
+        />
       ) : (
         lockedKeys.length > 0 && (
           <div className='flex items-start gap-2.5 rounded-lg border border-brand-blue/30 bg-brand-blue/5 px-4 py-3'>

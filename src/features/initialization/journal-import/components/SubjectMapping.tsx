@@ -1,0 +1,223 @@
+'use client';
+
+import { listSubjects, type JournalSubjectRow, type SubjectChoice } from '@/api/journalImport';
+import Button from '@/components/ui/Button';
+import Pagination from '@/components/ui/Pagination';
+import SectionCard from '@/components/ui/SectionCard';
+import StepNumber from '@/components/ui/StepNumber';
+import SubjectPicker, { type SubjectOption } from '@/components/ui/SubjectPicker';
+import { ArrowRight, FileSpreadsheet, Layers, TriangleAlert } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import type { JournalImportController } from '../useJournalImport';
+import { SearchBox } from './SearchBox';
+import { useServerPage } from './useServerPage';
+
+const PAGE_SIZE = 10;
+/** 「全部採用系統建議」逐頁讀完整份清單時每頁的筆數（後端上限 200） */
+const FETCH_ALL_PAGE_SIZE = 200;
+
+/** 三欄對照：檔案科目｜箭頭｜系統科目。表頭與每一列共用，確保左右對得整齊 */
+const ROW_GRID = 'nav:grid nav:grid-cols-[minmax(0,1fr)_32px_minmax(0,1.3fr)] nav:items-start nav:gap-3';
+
+const toOption = (choice: SubjectChoice): SubjectOption => ({
+  id: choice.officialAccountingSubjectId,
+  subjectCode: choice.subjectCode,
+  name: choice.name,
+  companyAccountingSubjectUuid: choice.companyAccountingSubjectUuid,
+  bankAccountUuid: choice.bankAccountUuid,
+});
+
+const toChoice = (option: SubjectOption): SubjectChoice => ({
+  officialAccountingSubjectId: option.id ?? 0,
+  subjectCode: option.subjectCode,
+  name: option.name,
+  companyAccountingSubjectUuid: option.companyAccountingSubjectUuid,
+  bankAccountUuid: option.bankAccountUuid,
+});
+
+/** 目前選的就是系統推薦的那個。系統會自動把推薦存成已選，所以不能用「有沒有選過」判斷 */
+const isSameChoice = (a: SubjectChoice | null, b: SubjectChoice | null): boolean =>
+  a !== null &&
+  b !== null &&
+  a.officialAccountingSubjectId === b.officialAccountingSubjectId &&
+  (a.companyAccountingSubjectUuid ?? '') === (b.companyAccountingSubjectUuid ?? '');
+
+interface SubjectMappingProps {
+  controller: JournalImportController;
+  stepNumber: number;
+  /** 前往新增銀行帳戶 */
+  onAddBankAccount: () => void;
+  /** 新增銀行帳戶按鈕旁的說明：會去哪裡、怎麼回來 */
+  addBankAccountHint: string;
+}
+
+/**
+ * 檢查結果：原檔用到的每個會計科目（含銀行存款）都要對應到系統科目。
+ * 系統推薦的先帶入並標綠框，使用者可用科目選擇器改選；銀行存款只能選建立銀行帳戶時產生的「銀行存款」子科目。
+ */
+export function SubjectMapping({ controller, stepNumber, onAddBankAccount, addBankAccountHint }: SubjectMappingProps) {
+  const { batch, summary, listStamp, chooseSubject, acceptSuggestions, recognize, working } = controller;
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const batchId = batch?.batchId;
+  const list = useServerPage<JournalSubjectRow>(Boolean(batchId), PAGE_SIZE, listStamp, ({ page, pageSize, q }) => listSubjects(batchId as string, { q, page, pageSize }));
+
+  /** 全部採用系統建議：讀完整份清單，把「有建議、使用者還沒選」的一次送出 */
+  const acceptAll = async (auto = false) => {
+    if (!batchId) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      const pending: Array<SubjectChoice & { fileCode: string }> = [];
+      for (let page = 1; ; page += 1) {
+        const result = await listSubjects(batchId, { page, pageSize: FETCH_ALL_PAGE_SIZE });
+        result.items.forEach(row => {
+          if (row.suggestion && !row.chosen) pending.push({ ...row.suggestion, fileCode: row.fileCode });
+        });
+        if (page * FETCH_ALL_PAGE_SIZE >= result.total) break;
+      }
+      if (pending.length === 0) {
+        if (!auto) setMessage('沒有可採用的系統建議');
+        return;
+      }
+      setMessage((await acceptSuggestions(pending)) ?? '');
+    } catch {
+      setMessage('操作失敗，請稍後再試');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // 進到這一步就自動採用系統推薦，使用者只需要改錯的。
+  // 以「批次＋未對應數」記錄試過的狀態，沒有推薦可採用或送出失敗時不會一直重送
+  const unmapped = summary?.subjects.unmapped ?? 0;
+  const autoAccepted = useRef('');
+  useEffect(() => {
+    const key = `${batchId}:${unmapped}`;
+    if (batch?.status !== 'ANALYZED' || unmapped === 0 || working || busy || autoAccepted.current === key) return;
+    autoAccepted.current = key;
+    void acceptAll(true);
+    // acceptAll 每次 render 都是新的，只在批次狀態或未對應數改變時觸發
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [batchId, batch?.status, unmapped, working, busy]);
+
+  if (!summary || (list.total === 0 && !list.query && !list.loading)) return null;
+  const hasFailed = list.items.some(row => row.recognizeStatus === 'FAILED');
+  const recognizing = working === 'recognize';
+
+  const pick = async (row: JournalSubjectRow, option: SubjectOption) => {
+    setMessage((await chooseSubject(row.fileCode, toChoice(option))) ?? '');
+  };
+
+  return (
+    <SectionCard>
+      <div className='flex items-center gap-2.5'>
+        <StepNumber value={stepNumber} />
+        <h2 className='text-base font-semibold text-neutral-dark'>{summary.subjects.total.toLocaleString()} 個會計科目要對應系統科目</h2>
+      </div>
+      <p className='text-sm leading-relaxed text-neutral-dark'>
+        檔案裡用到的每個科目，都要對應到系統的會計科目。系統已自動套用推薦（<strong className='text-semantic-success'>綠框</strong>），您可以直接改選。
+        銀行存款依帳戶分開記，請選擇建立銀行帳戶時產生的「銀行存款」子科目。
+      </p>
+
+      <div className='flex flex-wrap items-center gap-2'>
+        <Button variant='ghost' size='sm' onClick={() => acceptAll()} disabled={busy || recognizing}>
+          全部採用系統建議
+        </Button>
+        {hasFailed && (
+          <Button variant='ghost' size='sm' onClick={() => recognize()} disabled={busy || recognizing}>
+            重新辨識失敗的科目
+          </Button>
+        )}
+        {message && <span className='text-[13px] text-semantic-error'>{message}</span>}
+      </div>
+
+      <SearchBox value={list.query} onChange={list.setQuery} placeholder='搜尋檔案科目的代號或名稱' />
+
+      <div className={`hidden ${ROW_GRID}`}>
+        <div className='flex items-center gap-2 rounded-md bg-surface-warm px-3 py-2 text-sm font-semibold text-semantic-warm-dark'>
+          <FileSpreadsheet size={16} aria-hidden='true' />
+          您檔案裡的科目
+        </div>
+        <span />
+        <div className='flex items-center gap-2 rounded-md bg-brand-blue/10 px-3 py-2 text-sm font-semibold text-brand-blue'>
+          <Layers size={16} aria-hidden='true' />
+          對應的系統科目
+        </div>
+      </div>
+
+      <div className='flex flex-col gap-3'>
+        {list.items.map(row => {
+          // 已選但失效（例如銀行帳戶被停用）的視為沒選，要使用者重選；沒選過的用系統推薦
+          const chosen = row.chosenInvalid ? null : row.chosen;
+          const choice = chosen ?? row.suggestion;
+          const name = row.fileName || '';
+          const sides = [row.debitCount && `借方 ${row.debitCount.toLocaleString()} 列`, row.creditCount && `貸方 ${row.creditCount.toLocaleString()} 列`].filter(Boolean).join('、');
+          const failed = row.recognizeStatus === 'FAILED';
+          const needsAttention = !choice || row.chosenInvalid;
+          const attention = row.chosenInvalid ? '先前選的科目已失效（例如銀行帳戶已停用），請重新選擇' : !choice ? (row.isBank ? '請選擇對應的銀行存款子科目' : '請選擇對應的系統科目') : '';
+          return (
+            <div key={row.fileCode} className={`flex flex-col gap-2 rounded-md bg-surface-off-white p-3 ${ROW_GRID}`}>
+              <div className='flex min-w-0 flex-col gap-1 border-l-[3px] border-brand-tan pl-3'>
+                <span className='flex items-center gap-2 text-sm font-semibold text-neutral-dark'>
+                  {!name && '科目代號'}
+                  <span className='font-mono tabular-nums'>{row.fileCode}</span>
+                  {name}
+                </span>
+                <span className='text-xs text-neutral-mid'>
+                  {row.isBank && '銀行存款科目　'}用於 {row.usageCount.toLocaleString()} 列明細{sides && `（${sides}）`}
+                </span>
+                {row.sampleSummaries?.map(summary => (
+                  <span key={summary} className='truncate text-xs text-neutral-mid' title={summary}>
+                    例：{summary}
+                  </span>
+                ))}
+                {needsAttention && (
+                  <span className='flex items-center gap-1 text-xs text-semantic-warm-dark'>
+                    <TriangleAlert size={12} aria-hidden='true' />
+                    {attention}
+                  </span>
+                )}
+                {failed && (
+                  <span className='flex items-center gap-2 text-xs text-semantic-warm-dark'>
+                    系統辨識失敗，可重新辨識或直接選擇
+                    <button type='button' disabled={busy || recognizing} onClick={() => recognize([row.fileCode])} className='font-semibold text-brand-blue hover:underline disabled:opacity-50'>
+                      重新辨識
+                    </button>
+                  </span>
+                )}
+              </div>
+              <ArrowRight aria-hidden='true' size={18} className='hidden self-center text-neutral-mid nav:block' />
+              <SubjectPicker
+                value={choice ? toOption(choice) : null}
+                onChange={option => pick(row, option)}
+                aiPicked={isSameChoice(choice, row.suggestion)}
+                bankDepositChildrenOnly={row.isBank}
+                title={`選擇「${name}」對應的科目`}
+              />
+            </div>
+          );
+        })}
+        {list.items.length === 0 && <p className='py-6 text-center text-sm text-neutral-mid'>{list.loading ? '讀取中…' : list.error || '沒有符合的科目'}</p>}
+      </div>
+
+      <div className='flex flex-wrap items-center justify-between gap-2 text-[13px] text-neutral-mid'>
+        <span>
+          已對應 {summary.subjects.mapped.toLocaleString()} 個，共 {summary.subjects.total.toLocaleString()} 個
+          {summary.subjects.unmapped > 0 && <strong className='ml-2 text-semantic-warm-dark'>尚有 {summary.subjects.unmapped.toLocaleString()} 個沒有對應</strong>}
+        </span>
+        <span>
+          第 {list.rangeStart}–{list.rangeEnd} 個，共 {list.total.toLocaleString()} 個
+        </span>
+      </div>
+      <Pagination page={list.page} totalPages={list.totalPages} onPageChange={list.setPage} />
+
+      <div className='flex flex-wrap items-center gap-2'>
+        <Button variant='ghost' size='sm' onClick={onAddBankAccount}>
+          找不到銀行子科目？新增銀行帳戶
+        </Button>
+        <span className='text-xs text-neutral-mid'>{addBankAccountHint}</span>
+      </div>
+    </SectionCard>
+  );
+}

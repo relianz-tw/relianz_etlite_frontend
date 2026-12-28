@@ -244,6 +244,8 @@ export interface SubjectChildDto {
   name: string;
   /** 銀行帳戶uuid；子科目非銀行帳戶時為空字串 */
   bankAccountUuid: string;
+  /** 父科目代號（/ael/subject/official/list/filter 的 children 會回；舊資料可能沒有，可由 subjectCode「-」前段推得） */
+  parentSubjectCode?: string;
   debitCreditType: string | null;
   type?: number;
   calculationType?: number;

@@ -6,6 +6,7 @@ const ALIASES: Partial<Record<SettlementReportId, string[]>> = {
   CIT_UNAMORTIZED: ['未攤銷'],
   CIT_BALANCE_SHEET: ['資產負債'],
   CIT_DIVIDEND_RETURN: ['股利憑單申報書'],
+  CIT_SHARE_TRANSFER: ['股份轉讓通報表', '轉讓通報表'],
 };
 
 /**
