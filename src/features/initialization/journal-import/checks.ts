@@ -1,9 +1,9 @@
-import type { JournalColumn, JournalFieldSchema, JournalSystemField, JournalVoucher } from '@/api/journalImport';
+import type { JournalColumn, JournalFieldDef, JournalFieldGroup, JournalFieldSchema, JournalSystemField, JournalVoucher } from '@/api/journalImport';
 
 /** 欄位對應：系統欄位 → 檔案欄位 index（字串），沒有鍵或空字串表示不對應 */
 export type FieldMappingState = Record<JournalSystemField, string>;
 
-export const EMPTY_FIELD_SCHEMA: JournalFieldSchema = { fields: [], requiredOneOf: [] };
+export const EMPTY_FIELD_SCHEMA: JournalFieldSchema = { fields: [], requiredOneOf: [], groups: [] };
 
 /** 系統辨識的預設對應：每個系統欄位對到被辨識為該用途的檔案欄位（同用途有多欄時取第一欄） */
 export function detectedMapping(columns: JournalColumn[], { requiredOneOf }: JournalFieldSchema): FieldMappingState {
@@ -39,11 +39,19 @@ export function findMappingProblems(mapping: FieldMappingState, { fields, requir
   return { missing, oneOfIncomplete, oneOfConflict, duplicated, resolved };
 }
 
-/** 擇一寫法的文字，例如「借／貸方向＋金額」或「借方金額＋貸方金額」 */
-export function oneOfText({ fields, requiredOneOf }: JournalFieldSchema): string {
-  const label = (id: JournalSystemField) => fields.find(f => f.id === id)?.label ?? id;
-  return requiredOneOf.map(group => `「${group.map(label).join('＋')}」`).join('或');
+/** 後端還沒提供分組時的替代：借貸金額的幾個欄位放同一列，其他各自一列 */
+export function defaultFieldGroups(fields: JournalFieldDef[], requiredOneOf: JournalSystemField[][]): JournalFieldGroup[] {
+  const amountIds = requiredOneOf.flat();
+  const groups: JournalFieldGroup[] = [];
+  fields.forEach(({ id, label, hint }) => {
+    if (!amountIds.includes(id)) groups.push({ id, label, hint, fields: [id] });
+    else if (id === amountIds.find(a => fields.some(f => f.id === a))) groups.push({ id: 'amount', label: '借貸金額', hint: '每列明細的借方或貸方金額', fields: amountIds });
+  });
+  return groups;
 }
+
+/** 借貸金額的寫法，用一般人看得懂的說法 */
+export const amountStyleLabel = (ids: JournalSystemField[]): string => (ids.includes('drcr') ? '金額只有一欄，另一欄寫借或貸' : '借方、貸方分成兩欄');
 
 /** 後端問題碼 → 畫面文字；一張傳票可能同時有多個 */
 const ISSUE_LABELS: Record<string, string> = {

@@ -30,7 +30,7 @@ function ResultRow({ label, children, ok = true }: { label: string; children: Re
 /** 步驟一：上傳檔案、看辨識結果；系統看不懂的欄位在這裡請使用者指定用途 */
 export function UploadStep({ controller }: { controller: JournalImportController }) {
   const { batch, parseStatus, uploadFile, resumedBatchId, removeFile, mapping, fieldSchema, columnsResolved } = controller;
-  const mappedCount = fieldSchema.fields.filter(f => mapping[f.id]).length;
+  const mappedCount = fieldSchema.groups.filter(g => g.fields.some(id => mapping[id])).length;
   // 已經有批次時再選檔：換檔會讓舊檔的欄位對應、補資料、科目選擇全部作廢，先請使用者確認
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   // 取消換檔時要讓上傳區回到沒選檔的狀態（它自己記著剛選的檔名），靠換 key 重建
@@ -62,13 +62,13 @@ export function UploadStep({ controller }: { controller: JournalImportController
               <span className='ml-2 text-xs font-normal text-neutral-mid'>{sizeLabel(batch.sizeBytes)}</span>
             </ResultRow>
             <ResultRow label='欄位對應' ok={columnsResolved}>
-              {fieldSchema.fields.length} 個系統欄位中，{mappedCount} 個已對應{columnsResolved ? '' : '，請見下方欄位對應'}
+              {fieldSchema.groups.length} 個系統欄位中，{mappedCount} 個已對應{columnsResolved ? '' : '，請見下方欄位對應'}
             </ResultRow>
           </div>
         </SectionCard>
       )}
 
-      <FieldMappingCard controller={controller} />
+      <FieldMappingCard key={batch?.batchId} controller={controller} />
 
       <ConfirmDialog
         open={pendingFile !== null}
