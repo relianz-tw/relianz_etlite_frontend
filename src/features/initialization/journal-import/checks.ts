@@ -1,4 +1,4 @@
-import type { JournalColumn, JournalFieldSchema, JournalSystemField } from '@/api/journalImport';
+import type { JournalColumn, JournalFieldSchema, JournalSystemField, JournalVoucher } from '@/api/journalImport';
 
 /** 欄位對應：系統欄位 → 檔案欄位 index（字串），沒有鍵或空字串表示不對應 */
 export type FieldMappingState = Record<JournalSystemField, string>;
@@ -61,12 +61,41 @@ const ISSUE_LABELS: Record<string, string> = {
   INCOMPLETE_INVOICE: '發票資料不完整',
   INVALID_INVOICE: '發票資料格式不符',
   VOUCHER_NO_TOO_LONG: '傳票號碼太長',
-  DUPLICATE_VOUCHER_NO: '傳票號碼重複',
-  VOUCHER_ALREADY_IMPORTED: '傳票已匯入過',
+  DUPLICATE_VOUCHER_NO: '檔案內號碼重複',
+  VOUCHER_ALREADY_IMPORTED: '帳簿已有同號傳票',
+  SIMILAR_ENTRY: '疑似重複',
   DUPLICATE_INVOICE: '發票已存在於系統',
 };
 
 export const issueLabel = (code: string): string => ISSUE_LABELS[code] ?? '資料有問題';
+
+/** 重複的種類，依處理順序排列 */
+export const DUPLICATE_GROUPS = ['inFile', 'inLedger', 'similar'] as const;
+export type DuplicateGroup = (typeof DUPLICATE_GROUPS)[number];
+
+/** 這張傳票屬於哪一類重複；同時符合多類時只算最優先的一類，沒有重複回傳 null */
+export function duplicateGroupOf({ issues }: JournalVoucher): DuplicateGroup | null {
+  if (issues.includes('DUPLICATE_VOUCHER_NO')) return 'inFile';
+  if (issues.includes('VOUCHER_ALREADY_IMPORTED')) return 'inLedger';
+  if (issues.includes('SIMILAR_ENTRY')) return 'similar';
+  return null;
+}
+
+/**
+ * 進項用同一張發票覆寫：後端允許入帳（舊發票會一併作廢），但問題清單仍會列出「發票已存在」。
+ * 使用者沒有東西可改，不能當成待處理；真有衝突時後端在確認匯入會再擋。
+ */
+export function isResolvedOverwrite({ dupAction, kind, issues }: JournalVoucher): boolean {
+  return dupAction === 'overwrite' && kind === 'purchase' && issues.every(code => code === 'DUPLICATE_INVOICE');
+}
+
+/** 後端重複相關訊息會提到畫面上沒有的「略過」「仍要匯入」，換成畫面上的說法 */
+export function toDuplicateWording(message: string): string {
+  return message
+    .replace('略過、仍要匯入或覆寫', '改號碼、覆寫或不匯入')
+    .replace(/改號碼、略過或(仍要匯入|覆寫)/, '改成新的發票號碼，或不匯入這張')
+    .replace(/略過/g, '不匯入');
+}
 
 /** 民國年：傳票日期（YYYY-MM-DD 年份字串）轉民國年數字，小到大 */
 export function rocYearsOf(years: string[]): number[] {

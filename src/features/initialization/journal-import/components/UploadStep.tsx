@@ -29,7 +29,7 @@ function ResultRow({ label, children, ok = true }: { label: string; children: Re
 
 /** 步驟一：上傳檔案、看辨識結果；系統看不懂的欄位在這裡請使用者指定用途 */
 export function UploadStep({ controller }: { controller: JournalImportController }) {
-  const { batch, parseStatus, uploadFile, removeFile, mapping, fieldSchema, columnsResolved } = controller;
+  const { batch, parseStatus, uploadFile, resumedBatchId, removeFile, mapping, fieldSchema, columnsResolved } = controller;
   const mappedCount = fieldSchema.fields.filter(f => mapping[f.id]).length;
   // 已經有批次時再選檔：換檔會讓舊檔的欄位對應、補資料、科目選擇全部作廢，先請使用者確認
   const [pendingFile, setPendingFile] = useState<File | null>(null);
@@ -41,9 +41,9 @@ export function UploadStep({ controller }: { controller: JournalImportController
     <>
       <SectionCard title='上傳日記帳檔案'>
         <ImportDropSection
-          key={dropKey}
+          key={`${dropKey}-${resumedBatchId ?? ''}`}
           title=''
-          hint={`支援 Excel、CSV，單檔上限 ${MAX_FILE_MB}MB。格式不同也沒關係，系統會自動辨識欄位與內容。檔案較大時處理需要一些時間，上傳後可以離開此頁，回來會接續進度。`}
+          hint={`支援 PDF、Excel、CSV，單檔上限 ${MAX_FILE_MB}MB。格式不同也沒關係，系統會自動辨識欄位與內容。檔案較大時處理需要一些時間，上傳後可以離開此頁，回來會接續進度。`}
           accept='.pdf,.xlsx,.xls,.csv'
           maxSizeMB={MAX_FILE_MB}
           // 沒有確認按鈕，不需要「匯入功能尚未開放」這類提示

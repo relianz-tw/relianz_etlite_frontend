@@ -14,6 +14,8 @@ import { useState } from 'react';
 import { issueLabel } from '../checks';
 
 interface VoucherFixModalProps {
+  /** 彈窗標題，預設「補資料：傳票 號碼」 */
+  title?: string;
   voucher: JournalVoucher;
   /** 開帳基準日、公司設立日（YYYY-MM-DD） */
   baseDate: string;
@@ -29,7 +31,7 @@ type EditingLine = JournalVoucherLine & { key: number };
 
 /** 有問題傳票的手動修改彈窗：傳票號碼、日期、明細可改，是否合格以後端檢查為準。
  * 日記帳匯入只看傳票、不處理憑證資料；不送 invoice，發票號碼由後端從摘要抓 */
-export function VoucherFixModal({ voucher, baseDate, openDate, onClose, onSave, onRestore }: VoucherFixModalProps) {
+export function VoucherFixModal({ title, voucher, baseDate, openDate, onClose, onSave, onRestore }: VoucherFixModalProps) {
   const [voucherNo, setVoucherNo] = useState(voucher.voucherNo);
   const [date, setDate] = useState(voucher.date);
   const [lines, setLines] = useState<EditingLine[]>(() => voucher.lines.map((line, key) => ({ ...line, key })));
@@ -91,7 +93,7 @@ export function VoucherFixModal({ voucher, baseDate, openDate, onClose, onSave, 
   };
 
   return (
-    <Modal open onClose={onClose} title={`補資料：傳票 ${voucher.voucherNo}`} widthClassName='max-w-[840px]'>
+    <Modal open onClose={onClose} title={title ?? `補資料：傳票 ${voucher.voucherNo}`} widthClassName='max-w-[840px]'>
       <div className='flex flex-col gap-4'>
         {voucher.issues.length > 0 && <p className='text-[13px] font-semibold text-semantic-error'>目前的問題：{voucher.issues.map(issueLabel).join('、')}</p>}
         <div className='flex flex-col gap-3 nav:flex-row nav:items-start'>

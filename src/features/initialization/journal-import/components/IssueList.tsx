@@ -1,16 +1,16 @@
 'use client';
 
-import { listVouchers, type JournalVoucher } from '@/api/journalImport';
+import type { JournalVoucher } from '@/api/journalImport';
 import Pagination from '@/components/ui/Pagination';
 import SectionCard from '@/components/ui/SectionCard';
 import StepNumber from '@/components/ui/StepNumber';
 import { fmtCurrency, formatYyyymmddRoc } from '@/lib/utils';
 import { TriangleAlert } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { issueLabel } from '../checks';
 import type { JournalImportController } from '../useJournalImport';
 import { SearchBox } from './SearchBox';
-import { useServerPage } from './useServerPage';
+import { useLocalPage } from './useLocalPage';
 import { VoucherFixModal } from './VoucherFixModal';
 
 const PAGE_SIZE = 5;
@@ -20,27 +20,30 @@ function issueText(v: JournalVoucher): string {
   return v.issues.map(code => (code === 'UNBALANCED' ? `${issueLabel(code)}，差 ${fmtCurrency(Math.abs(v.debitTotal - v.creditTotal))}` : issueLabel(code))).join('、');
 }
 
-/** 檢查結果①：借貸不平衡或缺資料的傳票，無法匯入；一定要逐張補齊，不提供略過 */
-export function IssueList({ controller }: { controller: JournalImportController }) {
-  const { batch, summary, issueCount, fixVoucher, restoreVoucher, restoreAllFixed, highIssueRate, listStamp } = controller;
+/** 關鍵字比對傳票號碼、日期（西元或民國）、摘要、金額 */
+function matches(v: JournalVoucher, keyword: string): boolean {
+  const texts = [v.voucherNo, v.date, v.date && formatYyyymmddRoc(v.date), ...v.lines.flatMap(line => [line.summary ?? '', String(line.amount)])];
+  return texts.some(text => text.toLowerCase().includes(keyword));
+}
+
+/** 檢查結果：借貸不平衡或缺資料的傳票，無法匯入；一定要逐張補齊，不提供略過。重複的傳票另在 DuplicateList 處理 */
+export function IssueList({ controller, stepNumber }: { controller: JournalImportController; stepNumber: number }) {
+  const { batch, summary, issues, fixVoucher, restoreVoucher, restoreAllFixed, highIssueRate } = controller;
+  const issueCount = issues.toFix.length;
   const [editing, setEditing] = useState<JournalVoucher | null>(null);
   const [confirmingRestore, setConfirmingRestore] = useState(false);
   const [restoreError, setRestoreError] = useState('');
-  // 曾經有過問題傳票就保留這個區塊（全部補齊後仍可「清除所有修改」）
-  const hadIssues = useRef(false);
-  if (issueCount > 0) hadIssues.current = true;
+  const [query, setQuery] = useState('');
+  const keyword = query.trim().toLowerCase();
+  const matched = keyword ? issues.toFix.filter(v => matches(v, keyword)) : issues.toFix;
+  const list = useLocalPage(matched, PAGE_SIZE);
 
-  const batchId = batch?.batchId;
-  const list = useServerPage<JournalVoucher>(Boolean(batchId), PAGE_SIZE, listStamp, ({ page, pageSize, q }) =>
-    listVouchers(batchId as string, { filter: 'issues', q, page, pageSize }),
-  );
-
-  if (!summary || (issueCount === 0 && !hadIssues.current)) return null;
+  if (!summary) return null;
 
   return (
     <SectionCard>
       <div className='flex items-center gap-2.5'>
-        <StepNumber value={1} />
+        <StepNumber value={stepNumber} />
         <h2 className='text-base font-semibold text-neutral-dark'>{issueCount > 0 ? `${issueCount.toLocaleString()} 張傳票有問題，需要補資料` : '有問題的傳票都已補齊'}</h2>
       </div>
       <p className='text-sm leading-relaxed text-neutral-dark'>
@@ -61,7 +64,7 @@ export function IssueList({ controller }: { controller: JournalImportController 
             請點右側「補資料」逐張補齊{summary.balance.difference > 0 && <>，不平衡差額合計 <strong className='text-neutral-dark'>{fmtCurrency(summary.balance.difference)}</strong></>}。全部補齊後才能進入下一步。
           </div>
 
-          <SearchBox value={list.query} onChange={list.setQuery} placeholder='搜尋傳票號碼、日期、摘要、金額' />
+          <SearchBox value={query} onChange={setQuery} placeholder='搜尋傳票號碼、日期、摘要、金額' />
 
           <div className='overflow-x-auto'>
             <table className='w-full min-w-[620px] text-left text-sm'>
@@ -95,7 +98,7 @@ export function IssueList({ controller }: { controller: JournalImportController 
                 {list.items.length === 0 && (
                   <tr>
                     <td colSpan={7} className='py-6 text-center text-sm text-neutral-mid'>
-                      {list.loading ? '讀取中…' : list.error || '沒有符合的傳票'}
+                      沒有符合的傳票
                     </td>
                   </tr>
                 )}
@@ -104,7 +107,7 @@ export function IssueList({ controller }: { controller: JournalImportController 
           </div>
           <div className='flex items-center justify-between text-[13px] text-neutral-mid'>
             <span>
-              共 {list.total.toLocaleString()} 張，顯示第 {list.rangeStart}–{list.rangeEnd} 張
+              共 {matched.length.toLocaleString()} 張，顯示第 {list.rangeStart}–{list.rangeEnd} 張
             </span>
           </div>
           <Pagination page={list.page} totalPages={list.totalPages} onPageChange={list.setPage} />
