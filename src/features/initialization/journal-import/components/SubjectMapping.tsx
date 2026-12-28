@@ -35,6 +35,13 @@ const toChoice = (option: SubjectOption): SubjectChoice => ({
   bankAccountUuid: option.bankAccountUuid,
 });
 
+/** 目前選的就是系統推薦的那個。系統會自動把推薦存成已選，所以不能用「有沒有選過」判斷 */
+const isSameChoice = (a: SubjectChoice | null, b: SubjectChoice | null): boolean =>
+  a !== null &&
+  b !== null &&
+  a.officialAccountingSubjectId === b.officialAccountingSubjectId &&
+  (a.companyAccountingSubjectUuid ?? '') === (b.companyAccountingSubjectUuid ?? '');
+
 interface SubjectMappingProps {
   controller: JournalImportController;
   stepNumber: number;
@@ -184,7 +191,7 @@ export function SubjectMapping({ controller, stepNumber, onAddBankAccount, addBa
               <SubjectPicker
                 value={choice ? toOption(choice) : null}
                 onChange={option => pick(row, option)}
-                aiPicked={!chosen && choice !== null}
+                aiPicked={isSameChoice(choice, row.suggestion)}
                 bankDepositChildrenOnly={row.isBank}
                 title={`選擇「${name}」對應的科目`}
               />
