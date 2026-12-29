@@ -41,43 +41,66 @@ const isCodeColumn = ({ samples }: JournalColumn): boolean => {
   return values.length > 0 && values.every(value => /^\d[\d.-]*$/.test(value));
 };
 
-/** 同一格放一或兩個檔案欄位時，決定各自是哪個系統欄位；分不出來時先放的是主要欄位 */
-function assignInGroup(ids: JournalSystemField[], placed: JournalColumn[]): FieldMappingState {
-  const [main, extra] = ids;
-  if (extra === 'fiscalYear') {
-    const year = placed.find(isYearColumn);
-    // 兩欄都不是年度時，後放的取代先放的
-    const date = placed.filter(c => c !== year).at(-1);
-    return { ...(date && { [main]: String(date.index) }), ...(year && { [extra]: String(year.index) }) };
-  }
-  const ordered = extra === 'subjectName' && placed.length === 2 && !isCodeColumn(placed[0]) && isCodeColumn(placed[1]) ? [placed[1], placed[0]] : placed;
-  return Object.fromEntries(ordered.map((column, i) => [ids[i], String(column.index)]));
+/** 看起來是「借或貸」的方向欄：先看表頭（有的檔案用 1、2 代表借貸，範例看不出來），再看範例 */
+const isDirectionColumn = ({ header, samples }: JournalColumn): boolean => {
+  if (/金額|amount/i.test(header)) return false;
+  if (/借.*貸|方向|dr.*cr/i.test(header)) return true;
+  const values = samples.map(s => s.trim()).filter(Boolean);
+  return values.length > 0 && values.every(value => /^(借|貸|借方|貸方|dr?|cr?|debit|credit)\.?$/i.test(value));
+};
+
+/** 可以放兩張的格子，畫面上由前到後的順序；順序就是用途，例如傳票日期固定是「年度＋日期」 */
+export const orderSlot = (ids: JournalSystemField[]): JournalSystemField[] => (ids.includes('fiscalYear') ? ['fiscalYear', ...ids.filter(id => id !== 'fiscalYear')] : ids);
+
+/** 依內容判斷這個檔案欄位適合一格裡的哪個位置；看不出來回傳 null */
+function guessField(ids: JournalSystemField[], column: JournalColumn): JournalSystemField | null {
+  if (ids.length < 2) return ids[0];
+  if (ids.includes('fiscalYear')) return isYearColumn(column) ? 'fiscalYear' : 'date';
+  if (ids.includes('drcr')) return isDirectionColumn(column) ? 'drcr' : 'amount';
+  if (ids.includes('subjectName')) return isCodeColumn(column) ? 'subject' : null;
+  return null;
 }
 
-/** 重新決定一格裡放了哪些欄位 */
-function withGroup(mapping: FieldMappingState, ids: JournalSystemField[], placed: JournalColumn[]): FieldMappingState {
-  const next = { ...mapping };
-  ids.forEach(id => delete next[id]);
-  return { ...next, ...assignInGroup(ids, placed) };
-}
-
-/** 某一格目前放了哪些檔案欄位，主要欄位在前 */
+/** 某一格目前放了哪些檔案欄位，由前到後 */
 export const columnsIn = (mapping: FieldMappingState, ids: JournalSystemField[], columns: JournalColumn[]): JournalColumn[] =>
   ids.flatMap(id => columns.filter(c => String(c.index) === mapping[id]));
 
-/** 把檔案欄位從原本的位置拿掉；同一格還有另一欄時由它遞補 */
-export function removeColumn(mapping: FieldMappingState, slots: JournalSystemField[][], columns: JournalColumn[], index: number): FieldMappingState {
-  const slot = slots.find(ids => ids.some(id => mapping[id] === String(index)));
-  if (!slot) return mapping;
-  return withGroup(mapping, slot, columnsIn(mapping, slot, columns).filter(c => c.index !== index));
+/** 把檔案欄位從原本的位置拿掉；會計科目只剩名稱時改當主要欄位 */
+export function removeColumn(mapping: FieldMappingState, index: number): FieldMappingState {
+  const next = Object.fromEntries(Object.entries(mapping).filter(([, value]) => value !== String(index)));
+  if (!next.subject && next.subjectName) {
+    next.subject = next.subjectName;
+    delete next.subjectName;
+  }
+  return next;
 }
 
-/** 把檔案欄位放進一格；格子滿了就換掉最後一個，被換掉的回到未對應 */
-export function placeColumn(mapping: FieldMappingState, slots: JournalSystemField[][], columns: JournalColumn[], index: number, target: JournalSystemField[]): FieldMappingState {
+/** 把檔案欄位放進一格並自動排好前後；同一個位置已經有的會被換掉，回到未對應 */
+export function placeColumn(mapping: FieldMappingState, columns: JournalColumn[], index: number, target: JournalSystemField[]): FieldMappingState {
   const column = columns.find(c => c.index === index);
   if (!column || target.some(id => mapping[id] === String(index))) return mapping;
-  const cleared = removeColumn(mapping, slots, columns, index);
-  return withGroup(cleared, target, [...columnsIn(cleared, target, columns).slice(0, target.length - 1), column]);
+  const next = removeColumn(mapping, index);
+  const free = target.find(id => !next[id]);
+  let field = guessField(target, column) ?? free ?? target[target.length - 1];
+  // 金額已經有了、方向還空著：看不出是方向的寫法也先放到空的位置，不要把金額擠掉
+  if (field === 'amount' && next.amount && free) field = free;
+  const occupant = columns.find(c => String(c.index) === next[field]);
+  // 代號後放時，先放的名稱讓到後面；其他情況同位置只能有一張
+  if (occupant && free && field === 'subject' && !isCodeColumn(occupant)) next[free] = String(occupant.index);
+  next[field] = String(index);
+  return next;
+}
+
+/** 對調一格裡兩張的前後順序 */
+export function swapColumns(mapping: FieldMappingState, [first, second]: JournalSystemField[]): FieldMappingState {
+  return { ...mapping, [first]: mapping[second], [second]: mapping[first] };
+}
+
+/** 兩張的內容看起來都比較適合對方的位置（例如日期排在年度前面） */
+export function looksReversed(ids: JournalSystemField[], placed: JournalColumn[]): boolean {
+  if (ids.length !== 2 || placed.length !== 2) return false;
+  if (ids.includes('subjectName')) return !isCodeColumn(placed[0]) && isCodeColumn(placed[1]);
+  return guessField(ids, placed[0]) === ids[1] && guessField(ids, placed[1]) === ids[0];
 }
 
 /** 欄位對應的問題：必填沒對應、擇一寫法都不完整或多組混用，以及被重複對應的檔案欄位（一個檔案欄位只能對到一個系統欄位） */
