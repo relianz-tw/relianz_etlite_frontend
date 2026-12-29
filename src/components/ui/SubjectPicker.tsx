@@ -62,7 +62,8 @@ function keepBankDeposit(subjects: OfficialSubjectDto[]): OfficialSubjectDto[] {
 
 interface SubjectPickerProps {
   value: SubjectOption | null;
-  onChange: (value: SubjectOption) => void;
+  /** subject 是選中的母科目（選子科目時為它的母科目），含底下的子科目 */
+  onChange: (value: SubjectOption, subject: OfficialSubjectDto) => void;
   disabled?: boolean;
   placeholder?: string;
   /** 科目語境，決定「建議」頁籤的篩選參數；預設 general（僅排除合計型／棄置科目，不分進銷項） */
@@ -341,7 +342,7 @@ export default function SubjectPicker({
       subjectCode: subject.subjectCode,
       name: subject.name,
       isFixedAssetDepreciationImpairment: subject.isFixedAssetDepreciationImpairment,
-    });
+    }, subject);
     setPickedByAi(fromAi);
     closePanel();
   }
@@ -356,7 +357,7 @@ export default function SubjectPicker({
       companyAccountingSubjectUuid: child.uuid,
       bankAccountUuid: child.bankAccountUuid || undefined,
       isFixedAssetDepreciationImpairment: subject.isFixedAssetDepreciationImpairment,
-    });
+    }, subject);
     setPickedByAi(fromAi);
     closePanel();
   }

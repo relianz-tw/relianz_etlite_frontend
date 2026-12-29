@@ -5,9 +5,13 @@ import Button from '@/components/ui/Button';
 import Pagination from '@/components/ui/Pagination';
 import SectionCard from '@/components/ui/SectionCard';
 import StepNumber from '@/components/ui/StepNumber';
+import type { OfficialSubjectDto } from '@/api/types';
 import SubjectPicker, { type SubjectOption } from '@/components/ui/SubjectPicker';
+import { isBankLinkedParent } from '@/components/ui/useChildSubjects';
+import { getFriendlyErrorMessage } from '@/lib/errors';
 import { ArrowRight, FileSpreadsheet, Layers, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { findDefaultBankChild, useBankParentPicks } from '../bankParentPicks';
 import type { JournalImportController } from '../useJournalImport';
 import { SearchBox } from './SearchBox';
 import { useServerPage } from './useServerPage';
@@ -27,12 +31,15 @@ const toOption = (choice: SubjectChoice): SubjectOption => ({
   bankAccountUuid: choice.bankAccountUuid,
 });
 
+/** 後端只有銀行存款的子科目能帶銀行帳戶；銀行借款的子科目帶了會被當成不符而拒絕 */
+const BANK_DEPOSIT_CHILD_PREFIX = '0201112-';
+
 const toChoice = (option: SubjectOption): SubjectChoice => ({
   officialAccountingSubjectId: option.id ?? 0,
   subjectCode: option.subjectCode,
   name: option.name,
   companyAccountingSubjectUuid: option.companyAccountingSubjectUuid,
-  bankAccountUuid: option.bankAccountUuid,
+  bankAccountUuid: option.subjectCode.startsWith(BANK_DEPOSIT_CHILD_PREFIX) ? option.bankAccountUuid : undefined,
 });
 
 /** 目前選的就是系統推薦的那個。系統會自動把推薦存成已選，所以不能用「有沒有選過」判斷 */
@@ -53,14 +60,17 @@ interface SubjectMappingProps {
 
 /**
  * 檢查結果：原檔用到的每個會計科目（含銀行存款）都要對應到系統科目。
- * 系統推薦的先帶入並標綠框，使用者可用科目選擇器改選；銀行存款只能選「銀行存款」母科目，或建立銀行帳戶時產生的子科目。
+ * 系統推薦的先帶入並標綠框，使用者可用科目選擇器改選；銀行存款只能選「銀行存款」母科目（實際帶預設帳戶的子科目），或建立銀行帳戶時產生的子科目。
  * 其他科目可在選擇器內新增自建子科目。
  */
 export function SubjectMapping({ controller, stepNumber, onAddBankAccount, addBankAccountHint }: SubjectMappingProps) {
   const { batch, summary, listStamp, chooseSubject, refreshSubjects, acceptSuggestions, recognize, working } = controller;
   const [message, setMessage] = useState('');
+  /** 選科目失敗的訊息，顯示在那一列下方 */
+  const [pickError, setPickError] = useState<{ fileCode: string; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const batchId = batch?.batchId;
+  const { picks: bankParentPicks, remember: rememberBankParent } = useBankParentPicks(batchId);
   const list = useServerPage<JournalSubjectRow>(Boolean(batchId), PAGE_SIZE, listStamp, ({ page, pageSize, q }) => listSubjects(batchId as string, { q, page, pageSize }));
 
   /** 全部採用系統建議：讀完整份清單，把「有建議、使用者還沒選」的一次送出 */
@@ -106,8 +116,22 @@ export function SubjectMapping({ controller, stepNumber, onAddBankAccount, addBa
   const hasFailed = list.items.some(row => row.recognizeStatus === 'FAILED');
   const recognizing = working === 'recognize';
 
-  const pick = async (row: JournalSubjectRow, option: SubjectOption) => {
-    setMessage((await chooseSubject(row.fileCode, toChoice(option))) ?? '');
+  const pick = async (row: JournalSubjectRow, option: SubjectOption, subject: OfficialSubjectDto) => {
+    const isBankParent = !option.companyAccountingSubjectUuid && isBankLinkedParent(option.subjectCode);
+    setPickError(null);
+    try {
+      let choice = toChoice(option);
+      if (isBankParent) {
+        // 選銀行母科目：送出預設帳戶的子科目，畫面仍顯示母科目
+        const child = await findDefaultBankChild(subject.name, subject.children ?? []);
+        choice = toChoice({ ...option, subjectCode: child.subjectCode, name: child.name, companyAccountingSubjectUuid: child.uuid, bankAccountUuid: child.bankAccountUuid });
+      }
+      const error = await chooseSubject(row.fileCode, choice);
+      if (error) setPickError({ fileCode: row.fileCode, message: error });
+      else rememberBankParent(row.fileCode, isBankParent ? { childUuid: choice.companyAccountingSubjectUuid ?? '', subjectCode: option.subjectCode, name: option.name } : null);
+    } catch (e) {
+      setPickError({ fileCode: row.fileCode, message: getFriendlyErrorMessage(e) });
+    }
   };
 
   return (
@@ -118,7 +142,7 @@ export function SubjectMapping({ controller, stepNumber, onAddBankAccount, addBa
       </div>
       <p className='text-sm leading-relaxed text-neutral-dark'>
         檔案裡用到的每個科目，都要對應到系統的會計科目。系統已自動套用推薦（<strong className='text-semantic-success'>綠框</strong>），您可以直接改選。
-        想分得更細，可以在科目右側新增子科目。銀行存款可以選「銀行存款」，或選底下的銀行帳戶分開記。
+        想分得更細，可以在科目右側新增子科目。銀行科目選「銀行存款」會記入預設帳戶，也可以選底下的銀行帳戶分開記。
       </p>
 
       <div className='flex flex-wrap items-center gap-2'>
@@ -152,6 +176,9 @@ export function SubjectMapping({ controller, stepNumber, onAddBankAccount, addBa
           // 已選但失效（例如銀行帳戶被停用）的視為沒選，要使用者重選；沒選過的用系統推薦
           const chosen = row.chosenInvalid ? null : row.chosen;
           const choice = chosen ?? row.suggestion;
+          // 使用者選的是銀行母科目（實際存的是預設帳戶的子科目）；和後端目前存的一致才顯示母科目
+          const parentPick = bankParentPicks[row.fileCode];
+          const shownParent = chosen && parentPick && parentPick.childUuid === chosen.companyAccountingSubjectUuid ? parentPick : null;
           const name = row.fileName || '';
           const sides = [row.debitCount && `借方 ${row.debitCount.toLocaleString()} 列`, row.creditCount && `貸方 ${row.creditCount.toLocaleString()} 列`].filter(Boolean).join('、');
           const failed = row.recognizeStatus === 'FAILED';
@@ -189,17 +216,25 @@ export function SubjectMapping({ controller, stepNumber, onAddBankAccount, addBa
                 )}
               </div>
               <ArrowRight aria-hidden='true' size={18} className='hidden self-center text-neutral-mid nav:block' />
-              <SubjectPicker
-                value={choice ? toOption(choice) : null}
-                onChange={option => pick(row, option)}
-                // 失效的列只是暫時顯示推薦，還沒套用，不標綠框
-                aiPicked={!row.chosenInvalid && isSameChoice(choice, row.suggestion)}
-                bankDepositOnly={row.isBank}
-                manageChildren
-                onChildrenChanged={refreshSubjects}
-                onAddBankAccount={onAddBankAccount}
-                title={`選擇「${name}」對應的科目`}
-              />
+              <div className='flex min-w-0 flex-col gap-1.5'>
+                <SubjectPicker
+                  value={choice ? (shownParent ? { id: choice.officialAccountingSubjectId, subjectCode: shownParent.subjectCode, name: shownParent.name } : toOption(choice)) : null}
+                  onChange={(option, subject) => pick(row, option, subject)}
+                  // 失效的列只是暫時顯示推薦，還沒套用，不標綠框；選母科目是使用者自己選的，也不標
+                  aiPicked={!row.chosenInvalid && !shownParent && isSameChoice(choice, row.suggestion)}
+                  bankDepositOnly={row.isBank}
+                  manageChildren
+                  onChildrenChanged={refreshSubjects}
+                  onAddBankAccount={onAddBankAccount}
+                  title={`選擇「${name}」對應的科目`}
+                />
+                {shownParent && choice && <p className='text-xs text-neutral-mid'>會記入預設帳戶：{choice.name}</p>}
+                {pickError?.fileCode === row.fileCode && (
+                  <p role='alert' className='text-xs text-semantic-error'>
+                    {pickError.message}
+                  </p>
+                )}
+              </div>
             </div>
           );
         })}

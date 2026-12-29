@@ -8,7 +8,9 @@ import { useCallback, useRef, useState } from 'react';
 /** 子科目由銀行帳戶連動產生的母科目：銀行存款、銀行短期借款、銀行長期借款；後端不接受手動新增 */
 const BANK_LINKED_PARENT_CODES = ['0201112', '0202112', '0202220'];
 
-export const canAddChild = (parent: OfficialSubjectDto) => !BANK_LINKED_PARENT_CODES.includes(parent.subjectCode);
+export const isBankLinkedParent = (subjectCode: string) => BANK_LINKED_PARENT_CODES.includes(subjectCode);
+
+export const canAddChild = (parent: OfficialSubjectDto) => !isBankLinkedParent(parent.subjectCode);
 
 /** 正在新增（key 為母科目代號）或改名（key 為子科目 uuid）的那一列 */
 type Editing = { mode: 'add' | 'rename'; key: string } | null;

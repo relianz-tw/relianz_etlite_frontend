@@ -3,10 +3,10 @@
 import type { OfficialSubjectDto, SubjectChildDto } from '@/api/types';
 import Button from '@/components/ui/Button';
 import { fmtCurrency } from '@/lib/utils';
-import { Check, ChevronRight, Info, Plus, Search, SearchX, Sparkles, X } from 'lucide-react';
+import { Check, ChevronRight, Info, Search, SearchX, Sparkles, X } from 'lucide-react';
 import type { RefObject } from 'react';
 import SubjectAiAssistant, { type AiPhase, type AiSuggestion } from './SubjectAiAssistant';
-import { AddChildForm, InactiveChildren, RenameChildForm, RowAction, RowError } from './SubjectChildControls';
+import { AddChildForm, InactiveChildren, RenameChildForm, RowAction, RowAddButton, RowError } from './SubjectChildControls';
 import { canAddChild, type ChildSubjectsManager } from './useChildSubjects';
 
 export type SubjectPickerTab = 'frequent' | 'basic' | 'all';
@@ -239,17 +239,15 @@ export default function SubjectPickerPanel({
                         {!armed && selected && <Check size={14} className="shrink-0" />}
                       </button>
                       {childManager && canAddChild(s) && (
-                        <RowAction label={`在「${s.name}」底下新增子科目`} disabled={childManager.busy} onClick={() => childManager.startEdit({ mode: 'add', key: s.subjectCode })}>
-                          <Plus size={12} aria-hidden="true" />
+                        <RowAddButton label={`在「${s.name}」底下新增子科目`} disabled={childManager.busy} onClick={() => childManager.startEdit({ mode: 'add', key: s.subjectCode })}>
                           新增子科目
-                        </RowAction>
+                        </RowAddButton>
                       )}
                       {/* 銀行連動的母科目：子科目要靠新增銀行帳戶產生 */}
                       {childManager && !canAddChild(s) && onAddBankAccount && (
-                        <RowAction label={`新增銀行帳戶，產生「${s.name}」的子科目`} onClick={onAddBankAccount}>
-                          <Plus size={12} aria-hidden="true" />
+                        <RowAddButton label={`新增銀行帳戶，產生「${s.name}」的子科目`} onClick={onAddBankAccount}>
                           新增銀行帳戶
-                        </RowAction>
+                        </RowAddButton>
                       )}
                     </div>
                     {childManager && <AddChildForm manager={childManager} parent={s} />}
@@ -276,7 +274,7 @@ export default function SubjectPickerPanel({
                               } ${childSelected ? 'font-semibold text-brand-blue' : 'text-neutral-mid'}`}
                             >
                               <span className="flex min-w-0 items-center gap-2">
-                                <span className="w-20 shrink-0 whitespace-nowrap font-mono tabular-nums text-neutral-mid/80">{child.subjectCode}</span>
+                                <span className="min-w-20 shrink-0 whitespace-nowrap font-mono tabular-nums text-neutral-mid/80">{child.subjectCode}</span>
                                 <span className="truncate">{child.name}</span>
                               </span>
                               {child.balance != null && (
