@@ -64,7 +64,7 @@ export function FieldMappingCard({ controller }: { controller: JournalImportCont
             </option>
           ))}
         </Select>
-        {column && <span className='truncate text-xs text-neutral-mid'>內容範例：{column.samples.filter(Boolean).join('、') || '（此欄多為空白）'}</span>}
+        {column && <span className='truncate text-xs text-neutral-mid'>內容範例：{Array.from(new Set(column.samples.map(sample => sample.trim()).filter(Boolean))).join('、') || '（此欄多為空白）'}</span>}
         {required && !value && <span className='text-xs text-semantic-error'>必填欄位，請選擇對應的檔案欄位</span>}
         {mappingProblems.duplicated.has(field.id) && <span className='text-xs text-semantic-error'>這個檔案欄位已對應到其他系統欄位，請改選</span>}
       </div>
