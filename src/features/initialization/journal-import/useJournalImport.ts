@@ -547,6 +547,12 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
     [bumpList, mutate, refreshSummary],
   );
 
+  /** 子科目改名、停用或啟用後，重新讀取科目對應與未對應數 */
+  const refreshSubjects = useCallback(async () => {
+    bumpList();
+    await refreshSummary();
+  }, [bumpList, refreshSummary]);
+
   /** 全部採用系統建議：由呼叫端組出要送的清單（只含有建議、使用者還沒選的科目） */
   const acceptSuggestions = useCallback(
     async (subjects: Array<SubjectChoice & { fileCode: string }>): Promise<string | null> => {
@@ -672,6 +678,7 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
     importableCount,
     highIssueRate: importableCount > 0 && issues.toFix.length / importableCount > HIGH_ISSUE_RATE,
     chooseSubject,
+    refreshSubjects,
     acceptSuggestions,
     recognize,
     unmappedSubjectCount: summary?.subjects.unmapped ?? 0,

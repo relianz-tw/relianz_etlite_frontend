@@ -19,6 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from './Popover';
 import type { AiPhase, AiSuggestion } from './SubjectAiAssistant';
 import SubjectPickerPanel, { type SubjectPickerTab } from './SubjectPickerPanel';
 import type { SubjectOption, SubjectScope } from './SubjectSelect';
+import { useChildSubjects } from './useChildSubjects';
 
 export type { SubjectOption, SubjectScope };
 
@@ -49,17 +50,14 @@ const SCOPE_TO_USAGE_SCENARIO: Record<SubjectScope, SubjectUsageScenario> = {
   general: 0,
 };
 
-/** 銀行存款的公版父科目代號：日記帳匯入的銀行科目只能對應到它底下、已綁銀行帳戶的子科目 */
+/** 銀行存款的公版母科目代號：日記帳匯入的銀行科目只能對應到它，或它底下已綁銀行帳戶的子科目 */
 const BANK_DEPOSIT_PARENT_CODE = '0201112';
 
-/** 只留下「銀行存款」父科目底下、已綁銀行帳戶的啟用子科目；沒有符合子科目的父科目整列拿掉 */
-function keepBankDepositChildren(subjects: OfficialSubjectDto[]): OfficialSubjectDto[] {
+/** 只留下「銀行存款」母科目，與底下已綁銀行帳戶的子科目 */
+function keepBankDeposit(subjects: OfficialSubjectDto[]): OfficialSubjectDto[] {
   return subjects
-    .map((s) => ({
-      ...s,
-      children: s.children?.filter((c) => c.bankAccountUuid && (c.parentSubjectCode ?? c.subjectCode.split('-')[0]) === BANK_DEPOSIT_PARENT_CODE),
-    }))
-    .filter((s) => (s.children?.length ?? 0) > 0);
+    .filter((s) => s.subjectCode === BANK_DEPOSIT_PARENT_CODE)
+    .map((s) => ({ ...s, children: s.children?.filter((c) => c.bankAccountUuid) }));
 }
 
 interface SubjectPickerProps {
@@ -83,8 +81,14 @@ interface SubjectPickerProps {
   /** 桌機是否改用「Modal 對話框內左滑面板」取代 Popover（需在 Modal 內使用，透過 ModalSurfaceContext 取得掛載點）；
    * 手機不受影響，仍為全螢幕選擇頁 */
   inDialog?: boolean;
-  /** 只列出「銀行存款」底下已綁銀行帳戶的子科目（日記帳匯入的銀行科目使用），並預設顯示完整科目表頁籤 */
-  bankDepositChildrenOnly?: boolean;
+  /** 只列出「銀行存款」母科目與底下已綁銀行帳戶的子科目（日記帳匯入的銀行科目使用），並預設顯示完整科目表頁籤 */
+  bankDepositOnly?: boolean;
+  /** 開放在清單內新增、改名、停用／啟用自建子科目（日記帳匯入使用） */
+  manageChildren?: boolean;
+  /** 子科目改名、停用、啟用後通知呼叫端，讓已選用該子科目的畫面重新讀取 */
+  onChildrenChanged?: () => void;
+  /** 開啟新增銀行帳戶（搭配 manageChildren）：銀行連動的母科目不能手動新增子科目，改提供這個快捷 */
+  onAddBankAccount?: () => void;
 }
 
 /**
@@ -102,7 +106,10 @@ export default function SubjectPicker({
   title = '選擇會計科目',
   aiPicked = false,
   inDialog = false,
-  bankDepositChildrenOnly = false,
+  bankDepositOnly = false,
+  manageChildren = false,
+  onChildrenChanged,
+  onAddBankAccount,
   buyOrSell,
   isFixedAssetDepreciationImpairment,
 }: SubjectPickerProps) {
@@ -113,7 +120,7 @@ export default function SubjectPicker({
   const [open, setOpen] = useState(false);
   // Dialog 內左滑面板的滑入動畫：掛載後下一輪 frame 才轉為 true，觸發 translate-x 過渡
   const [entered, setEntered] = useState(false);
-  const [tab, setTab] = useState<SubjectPickerTab>(bankDepositChildrenOnly ? 'all' : 'frequent');
+  const [tab, setTab] = useState<SubjectPickerTab>(bankDepositOnly ? 'all' : 'frequent');
   const [query, setQuery] = useState('');
 
   const [basic, setBasic] = useState<OfficialSubjectDto[]>([]);
@@ -131,6 +138,20 @@ export default function SubjectPicker({
   const [pickedByAi, setPickedByAi] = useState(false);
 
   const [armedCode, setArmedCode] = useState<string | null>(null);
+
+  const childManager = useChildSubjects({
+    updateChildren: (parentId, update) => {
+      const apply = (list: OfficialSubjectDto[]) => list.map((s) => (s.id === parentId ? { ...s, children: update(s.children ?? []) } : s));
+      setBasic(apply);
+      setAll(apply);
+    },
+    onCreated: (parent, child) => commitChildSelection(parent, child, false),
+    onChanged: onChildrenChanged,
+  });
+  const { loadInactive, inactive: inactiveChildren } = childManager;
+  // Escape 監聽只在開關面板時註冊，用 ref 讀取最新的編輯狀態
+  const editingChildRef = useRef(false);
+  editingChildRef.current = childManager.editing !== null;
 
   const listRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -165,14 +186,18 @@ export default function SubjectPicker({
       listSubjectUsage(SCOPE_TO_USAGE_SCENARIO[scope]),
     ])
       .then(([basicList, allList, usageList]) => {
-        setBasic(bankDepositChildrenOnly ? keepBankDepositChildren(basicList) : basicList);
-        setAll(bankDepositChildrenOnly ? keepBankDepositChildren(allList) : allList);
+        setBasic(bankDepositOnly ? keepBankDeposit(basicList) : basicList);
+        setAll(bankDepositOnly ? keepBankDeposit(allList) : allList);
         setFrequentNames(usageList.map((u) => u.subjectName));
         setLoaded(true);
       })
       .catch((err) => setError(getFriendlyErrorMessage(err)))
       .finally(() => setLoading(false));
   }, [open, loaded, scope, buyOrSell, isFixedAssetDepreciationImpairment]);
+
+  useEffect(() => {
+    if (open && manageChildren) void loadInactive();
+  }, [open, manageChildren, loadInactive]);
 
   // 切分頁／改搜尋時清單捲回頂端
   useEffect(() => {
@@ -188,7 +213,9 @@ export default function SubjectPicker({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
-      closePanel();
+      // 正在輸入子科目名稱時，Escape 只取消輸入，不關閉整個面板
+      if (editingChildRef.current) childManager.startEdit(null);
+      else closePanel();
     };
     document.addEventListener('keydown', onKeyDown, true);
     return () => document.removeEventListener('keydown', onKeyDown, true);
@@ -237,8 +264,16 @@ export default function SubjectPicker({
 
   const matchedAll = useMemo(() => {
     if (!searching) return [];
-    return all.filter((s) => s.subjectCode.includes(q) || s.name.includes(q));
-  }, [all, q, searching]);
+    const matches = (s: { subjectCode: string; name: string }) => s.subjectCode.includes(q) || s.name.includes(q);
+    if (!manageChildren) return all.filter(matches);
+    // 可自建子科目時，也要能用子科目名稱找到它（含已停用的，才找得回來啟用）
+    return all.filter(
+      (s) =>
+        matches(s) ||
+        s.children?.some(matches) ||
+        inactiveChildren.some((c) => c.parentOfficialAccountingSubjectId === s.id && matches(c)),
+    );
+  }, [all, q, searching, manageChildren, inactiveChildren]);
 
   const visibleOptions = useMemo(() => {
     if (searching) return matchedAll;
@@ -271,10 +306,13 @@ export default function SubjectPicker({
     setAiPhase('idle');
     setAiSuggestions([]);
     setAiError('');
+    childManager.reset();
   }
 
   function closePanel() {
     setOpen(false);
+    // 同一頁有多個選擇器，子科目可能在別處被新增或停用，下次開啟要重新讀取
+    if (manageChildren) setLoaded(false);
     resetPanelState();
   }
 
@@ -434,6 +472,13 @@ export default function SubjectPicker({
       setAiError('');
     },
     onAiPick: handleAiPick,
+    childManager: manageChildren ? childManager : undefined,
+    onAddBankAccount: onAddBankAccount
+      ? () => {
+          closePanel();
+          onAddBankAccount();
+        }
+      : undefined,
   };
 
   const dialogCardEl = useDialogPanel ? modalSurface?.cardRef.current ?? null : null;
@@ -475,7 +520,7 @@ export default function SubjectPicker({
       ) : isDesktop ? (
         <Popover open={open} onOpenChange={handleOpenChange}>
           <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-          <PopoverContent align="start" className="w-[max(var(--radix-popover-trigger-width),320px)] p-0">
+          <PopoverContent align="start" className="w-[max(var(--radix-popover-trigger-width),320px)] p-0" onEscapeKeyDown={(e) => e.preventDefault() /* Escape 統一由上方監聽處理 */}>
             <SubjectPickerPanel {...panelProps} fullScreen={false} searchInputRef={searchInputRef} autoFocusSearch />
           </PopoverContent>
         </Popover>

@@ -45,18 +45,19 @@ const isSameChoice = (a: SubjectChoice | null, b: SubjectChoice | null): boolean
 interface SubjectMappingProps {
   controller: JournalImportController;
   stepNumber: number;
-  /** 前往新增銀行帳戶 */
+  /** 開啟新增銀行帳戶（帳簿頁跳出表單，開帳精靈回到銀行帳戶頁） */
   onAddBankAccount: () => void;
-  /** 新增銀行帳戶按鈕旁的說明：會去哪裡、怎麼回來 */
+  /** 新增銀行帳戶按鈕旁的說明：會去哪裡、新增後怎麼用 */
   addBankAccountHint: string;
 }
 
 /**
  * 檢查結果：原檔用到的每個會計科目（含銀行存款）都要對應到系統科目。
- * 系統推薦的先帶入並標綠框，使用者可用科目選擇器改選；銀行存款只能選建立銀行帳戶時產生的「銀行存款」子科目。
+ * 系統推薦的先帶入並標綠框，使用者可用科目選擇器改選；銀行存款只能選「銀行存款」母科目，或建立銀行帳戶時產生的子科目。
+ * 其他科目可在選擇器內新增自建子科目。
  */
 export function SubjectMapping({ controller, stepNumber, onAddBankAccount, addBankAccountHint }: SubjectMappingProps) {
-  const { batch, summary, listStamp, chooseSubject, acceptSuggestions, recognize, working } = controller;
+  const { batch, summary, listStamp, chooseSubject, refreshSubjects, acceptSuggestions, recognize, working } = controller;
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const batchId = batch?.batchId;
@@ -117,7 +118,7 @@ export function SubjectMapping({ controller, stepNumber, onAddBankAccount, addBa
       </div>
       <p className='text-sm leading-relaxed text-neutral-dark'>
         檔案裡用到的每個科目，都要對應到系統的會計科目。系統已自動套用推薦（<strong className='text-semantic-success'>綠框</strong>），您可以直接改選。
-        銀行存款依帳戶分開記，請選擇建立銀行帳戶時產生的「銀行存款」子科目。
+        想分得更細，可以在科目右側新增子科目。銀行存款可以選「銀行存款」，或選底下的銀行帳戶分開記。
       </p>
 
       <div className='flex flex-wrap items-center gap-2'>
@@ -155,7 +156,7 @@ export function SubjectMapping({ controller, stepNumber, onAddBankAccount, addBa
           const sides = [row.debitCount && `借方 ${row.debitCount.toLocaleString()} 列`, row.creditCount && `貸方 ${row.creditCount.toLocaleString()} 列`].filter(Boolean).join('、');
           const failed = row.recognizeStatus === 'FAILED';
           const needsAttention = !choice || row.chosenInvalid;
-          const attention = row.chosenInvalid ? '先前選的科目已失效（例如銀行帳戶已停用），請重新選擇' : !choice ? (row.isBank ? '請選擇對應的銀行存款子科目' : '請選擇對應的系統科目') : '';
+          const attention = row.chosenInvalid ? '先前選的科目已失效（例如子科目或銀行帳戶已停用），請重新選擇' : !choice ? (row.isBank ? '請選擇「銀行存款」或底下的銀行帳戶' : '請選擇對應的系統科目') : '';
           return (
             <div key={row.fileCode} className={`flex flex-col gap-2 rounded-md bg-surface-off-white p-3 ${ROW_GRID}`}>
               <div className='flex min-w-0 flex-col gap-1 border-l-[3px] border-brand-tan pl-3'>
@@ -191,8 +192,12 @@ export function SubjectMapping({ controller, stepNumber, onAddBankAccount, addBa
               <SubjectPicker
                 value={choice ? toOption(choice) : null}
                 onChange={option => pick(row, option)}
-                aiPicked={isSameChoice(choice, row.suggestion)}
-                bankDepositChildrenOnly={row.isBank}
+                // 失效的列只是暫時顯示推薦，還沒套用，不標綠框
+                aiPicked={!row.chosenInvalid && isSameChoice(choice, row.suggestion)}
+                bankDepositOnly={row.isBank}
+                manageChildren
+                onChildrenChanged={refreshSubjects}
+                onAddBankAccount={onAddBankAccount}
                 title={`選擇「${name}」對應的科目`}
               />
             </div>

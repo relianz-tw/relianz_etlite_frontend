@@ -850,6 +850,15 @@ Flow Stepper 標示「跨頁面步驟」的整體進度，兩者用途不同、�
      正下方，不做收合／展開互動；子科目列縮排（pl-11，較母科目 px-3 多一層），文字降一階
      （text-xs、代碼 text-neutral-mid/80），視覺上像母科目的副標題清單。母科目本身仍可單獨選取
      （不指定子科目）；選中子科目時，母科目列不反白，改由該子科目列反白。
+     管理自建子科目（選用，SubjectPicker 的 manageChildren，目前僅日記帳匯入開啟）：
+     - 母科目列右側文字操作「新增子科目」（Plus 圖示、text-xs text-neutral-mid，hover 轉 brand-blue），
+       點擊後在該列下方展開名稱輸入框（TextInput）+「新增並選用」「取消」；成功後直接選用並關閉面板
+     - 自建子科目列右側「改名」「停用」；改名時該列換成同款輸入框。停用後移到母科目下方可展開的
+       「已停用 N 個」，展開後可「啟用」
+     - 子科目由銀行帳戶連動產生的母科目（銀行存款、銀行短期／長期借款）不提供新增，連動的子科目不提供改名／停用
+       母科目列右側改放同款文字操作「新增銀行帳戶」（Plus 圖示），點擊後關閉面板，由呼叫端開啟新增銀行帳戶（onAddBankAccount）
+     - 失敗訊息顯示在該列下方（text-xs text-semantic-error）；輸入中按 Escape 只取消輸入，不關閉面板
+     - 搜尋同時比對子科目代碼與名稱
      手機兩段式確認（armedCode）母／子科目共用同一組狀態，key 分別為 subjectCode／子科目 uuid。
      - Popover 模式：清單高度上限 max-h-80（320px）；AI 區塊展開時，清單與 AI 區塊合併為
        同一個捲動容器並解除 max-h-80 上限，避免 AI 區塊內容（文字框、範例、建議卡）
@@ -888,6 +897,7 @@ Dialog 內左滑面板（桌機，於 Modal 對話框內使用）：
 
 對應元件：`src/components/ui/SubjectPicker.tsx`（觸發器與狀態）、
 `src/components/ui/SubjectPickerPanel.tsx`（面板內容）、
+`src/components/ui/SubjectChildControls.tsx`／`useChildSubjects.ts`（管理自建子科目）、
 `src/components/ui/SubjectAiAssistant.tsx`（AI 輔助區塊）。
 
 ---

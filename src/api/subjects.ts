@@ -5,6 +5,7 @@
 import { buildQuery, apiFetch } from "./client";
 import { COMPANY_UUID } from "./config";
 import type {
+  CompanySubjectDto,
   OfficialSubjectDto,
   SubjectIdentifyCandidateDto,
   SubjectUsageDto,
@@ -42,6 +43,42 @@ export function filterOfficialSubjects(
   return apiFetch<OfficialSubjectDto[]>(
     `/ael/subject/official/list/filter${buildQuery({ companyUuid: COMPANY_UUID, ...params })}`,
   );
+}
+
+/** 公司最新年度的子科目，含銀行連動；isActive 不傳則含停用 */
+export function listCompanySubjects(
+  params: { parentOfficialAccountingSubjectId?: number; isActive?: 0 | 1 } = {},
+): Promise<CompanySubjectDto[]> {
+  return apiFetch<CompanySubjectDto[]>(
+    `/ael/subject/company${buildQuery({ companyUuid: COMPANY_UUID, ...params })}`,
+  );
+}
+
+/** 在公版科目下新增自建子科目；銀行連動的父科目後端會拒絕（0003） */
+export function createCompanySubject(
+  parentOfficialAccountingSubjectId: number,
+  name: string,
+): Promise<CompanySubjectDto> {
+  return apiFetch<CompanySubjectDto>("/ael/subject/company", {
+    method: "POST",
+    body: JSON.stringify({ companyUuid: COMPANY_UUID, parentOfficialAccountingSubjectId, name }),
+  });
+}
+
+/** 自建子科目改名；銀行連動的子科目不可在此改名 */
+export function renameCompanySubject(uuid: string, name: string): Promise<CompanySubjectDto> {
+  return apiFetch<CompanySubjectDto>(`/ael/subject/company/${encodeURIComponent(uuid)}`, {
+    method: "PUT",
+    body: JSON.stringify({ companyUuid: COMPANY_UUID, name }),
+  });
+}
+
+/** 停用或再啟用自建子科目；停用後科目選單不再出現，日記帳匯入已選者會變成 chosenInvalid */
+export function setCompanySubjectActive(uuid: string, isActive: boolean): Promise<CompanySubjectDto> {
+  return apiFetch<CompanySubjectDto>(`/ael/subject/company/${encodeURIComponent(uuid)}/active`, {
+    method: "PUT",
+    body: JSON.stringify({ companyUuid: COMPANY_UUID, isActive }),
+  });
 }
 
 /** 使用者常用科目（已依 rank 由高到低排序）；scenario 為後端必填參數，見 SubjectUsageScenario */

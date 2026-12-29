@@ -5,6 +5,7 @@ import SectionCard from '@/components/ui/SectionCard';
 import { ImportStageContent, StageIndicator, useImportNavigation } from '@/features/initialization/journal-import/JournalImportFlow';
 import { EMPTY_JOURNAL_IMPORT_DRAFT, type JournalImportDraft } from '@/features/initialization/journal-import/types';
 import { useJournalImport } from '@/features/initialization/journal-import/useJournalImport';
+import BankAccountCreateDialog from '@/features/settings/components/BankAccountCreateDialog';
 import { ChevronLeft, ChevronRight, CircleCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -14,7 +15,6 @@ import { resumeImportProgress, saveImportProgress } from './importProgress';
 const JOURNAL_PATH = '/ledger/journal';
 /** 第一步的共用文案是給開帳精靈的（可跳過），日記帳頁用自己的 */
 const UPLOAD_HEADING = { title: '匯入日記帳', description: '上傳日記帳檔案，系統會自動辨識內容並分類。如果有傳票和帳簿重複，會在下一步請您確認。' };
-const ADD_BANK_ACCOUNT_PATH = '/settings?tab=paymentSettings';
 
 /** 日記帳匯入頁：流程與開帳精靈共用（見 JournalImportFlow），這裡只管帳簿頁外殼與進度儲存 */
 export default function LedgerJournalImportView() {
@@ -46,6 +46,7 @@ function ImportFlow({ saved, save }: { saved: JournalImportDraft; save: (patch: 
   const router = useRouter();
   const controller = useJournalImport({ saved, save });
   const { batch, importResult } = controller;
+  const [addingBankAccount, setAddingBankAccount] = useState(false);
   const { stageIndex, current, nav } = useImportNavigation(controller, {
     onExit: () => router.push(JOURNAL_PATH),
     onDone: () => window.scrollTo({ top: 0 }),
@@ -95,9 +96,18 @@ function ImportFlow({ saved, save }: { saved: JournalImportDraft; save: (patch: 
 
       <ImportStageContent
         controller={controller}
-        onAddBankAccount={() => router.push(ADD_BANK_ACCOUNT_PATH)}
-        addBankAccountHint='會前往設定的「收款設定」，新增後再回來這頁，目前的進度都會保留。'
+        onAddBankAccount={() => setAddingBankAccount(true)}
+        addBankAccountHint='新增後，就能在銀行存款底下選到這個帳戶。'
       />
+      {addingBankAccount && (
+        <BankAccountCreateDialog
+          onClose={() => setAddingBankAccount(false)}
+          onCreated={() => {
+            setAddingBankAccount(false);
+            void controller.refreshSubjects();
+          }}
+        />
+      )}
 
       {/* 操作列貼在畫面底部，檢查清單很長時不用捲到底才按得到 */}
       <div className='sticky bottom-0 z-30 -mx-4 mt-auto flex flex-col gap-2 border-t border-neutral-blue-gray/30 bg-white px-4 pb-[calc(12px+env(safe-area-inset-bottom))] pt-3 nav:-mx-7 nav:flex-row nav:items-center nav:justify-end nav:gap-4 nav:px-7'>

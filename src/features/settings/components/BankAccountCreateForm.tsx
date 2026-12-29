@@ -37,10 +37,12 @@ interface BankAccountCreateFormProps {
    * 由 useBankAccounts 提供；畫面上不可能有舊預設時（如開帳完成頁尚無啟用帳戶）可不傳。
    */
   clearPreviousDefault?: (kind: 'payment' | 'receiving') => Promise<void>;
+  /** 是否自帶虛線外框與白底；放在彈窗裡時設 false */
+  framed?: boolean;
 }
 
 /** 新增銀行帳戶表單（設定頁「收款設定」與開帳精靈銀行帳戶頁共用） */
-export default function BankAccountCreateForm({ onCreated, onCancel, defaultBalance, balanceHint, clearPreviousDefault }: BankAccountCreateFormProps) {
+export default function BankAccountCreateForm({ onCreated, onCancel, defaultBalance, balanceHint, clearPreviousDefault, framed = true }: BankAccountCreateFormProps) {
   const emptyAccount = { ...EMPTY_NEW_ACCOUNT, balance: defaultBalance ?? 0 };
   const [newAccount, setNewAccount] = useState(emptyAccount);
   const [saving, setSaving] = useState(false);
@@ -80,7 +82,7 @@ export default function BankAccountCreateForm({ onCreated, onCancel, defaultBala
 
   return (
     // 自帶白底，理由同 BankAccountCard（開帳精靈的銀行帳戶頁沒有外層白卡片）
-    <div className="rounded-md border border-dashed border-neutral-blue-gray/50 bg-white p-4">
+    <div className={framed ? 'rounded-md border border-dashed border-neutral-blue-gray/50 bg-white p-4' : ''}>
       <div className="space-y-4">
         <div className="grid grid-cols-1 gap-3 nav:grid-cols-2">
           <div>

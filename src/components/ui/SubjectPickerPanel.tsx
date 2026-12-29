@@ -3,9 +3,11 @@
 import type { OfficialSubjectDto, SubjectChildDto } from '@/api/types';
 import Button from '@/components/ui/Button';
 import { fmtCurrency } from '@/lib/utils';
-import { Check, ChevronRight, Info, Search, SearchX, Sparkles, X } from 'lucide-react';
+import { Check, ChevronRight, Info, Plus, Search, SearchX, Sparkles, X } from 'lucide-react';
 import type { RefObject } from 'react';
 import SubjectAiAssistant, { type AiPhase, type AiSuggestion } from './SubjectAiAssistant';
+import { AddChildForm, InactiveChildren, RenameChildForm, RowAction, RowError } from './SubjectChildControls';
+import { canAddChild, type ChildSubjectsManager } from './useChildSubjects';
 
 export type SubjectPickerTab = 'frequent' | 'basic' | 'all';
 
@@ -62,6 +64,11 @@ interface SubjectPickerPanelProps {
   onAiSubmit: () => void;
   onAiCollapse: () => void;
   onAiPick: (subject: OfficialSubjectDto) => void;
+
+  /** 有值時開放管理自建子科目（新增、改名、停用／啟用） */
+  childManager?: ChildSubjectsManager;
+  /** 開啟新增銀行帳戶；有值時顯示在銀行連動的母科目列右側，取代「新增子科目」 */
+  onAddBankAccount?: () => void;
 }
 
 /** 分頁式科目選擇器的面板內容：搜尋列／分頁列／說明列／清單／空狀態／AI 入口，桌機與手機共用 */
@@ -96,6 +103,8 @@ export default function SubjectPickerPanel({
   onAiSubmit,
   onAiCollapse,
   onAiPick,
+  childManager,
+  onAddBankAccount,
 }: SubjectPickerPanelProps) {
   const isEmpty = !loading && !error && options.length === 0;
 
@@ -203,57 +212,98 @@ export default function SubjectPickerPanel({
 
           {!loading && !error && (
             <>
+              {childManager?.inactiveError && <p className="px-3 py-2 text-xs text-semantic-error">{childManager.inactiveError}</p>}
               {options.map((s) => {
                 const selected = selectedCode === s.subjectCode && !selectedCompanyAccountingSubjectUuid;
                 const armed = armedCode === s.subjectCode;
                 return (
                   <div key={s.subjectCode}>
-                    <button
-                      type="button"
-                      onClick={() => onRowClick(s)}
-                      className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors ${
-                        fullScreen ? 'min-h-12 text-base nav:min-h-0 nav:text-sm' : ''
-                      } ${selected ? 'bg-brand-blue/10 font-semibold text-brand-blue' : 'text-neutral-dark hover:bg-surface-cream'}`}
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <span className="w-24 shrink-0 whitespace-nowrap font-mono text-xs tabular-nums text-neutral-mid">{s.subjectCode}</span>
-                        <span className="truncate">{s.name}</span>
-                      </span>
-                      {s.balance != null && (
-                        <span className="shrink-0 text-xs tabular-nums text-neutral-mid">{fmtCurrency(s.balance)}</span>
+                    <div className={`flex items-center transition-colors ${selected ? 'bg-brand-blue/10' : 'hover:bg-surface-cream'}`}>
+                      <button
+                        type="button"
+                        onClick={() => onRowClick(s)}
+                        className={`flex w-full min-w-0 items-center justify-between gap-2 px-3 py-2 text-left text-sm transition-colors ${
+                          fullScreen ? 'min-h-12 text-base nav:min-h-0 nav:text-sm' : ''
+                        } ${selected ? 'font-semibold text-brand-blue' : 'text-neutral-dark'}`}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <span className="w-24 shrink-0 whitespace-nowrap font-mono text-xs tabular-nums text-neutral-mid">{s.subjectCode}</span>
+                          <span className="truncate">{s.name}</span>
+                        </span>
+                        {s.balance != null && (
+                          <span className="shrink-0 text-xs tabular-nums text-neutral-mid">{fmtCurrency(s.balance)}</span>
+                        )}
+                        {armed && (
+                          <span className="shrink-0 rounded-sm bg-brand-blue px-2 py-1 text-xs font-semibold text-white">確認</span>
+                        )}
+                        {!armed && selected && <Check size={14} className="shrink-0" />}
+                      </button>
+                      {childManager && canAddChild(s) && (
+                        <RowAction label={`在「${s.name}」底下新增子科目`} disabled={childManager.busy} onClick={() => childManager.startEdit({ mode: 'add', key: s.subjectCode })}>
+                          <Plus size={12} aria-hidden="true" />
+                          新增子科目
+                        </RowAction>
                       )}
-                      {armed && (
-                        <span className="shrink-0 rounded-sm bg-brand-blue px-2 py-1 text-xs font-semibold text-white">確認</span>
+                      {/* 銀行連動的母科目：子科目要靠新增銀行帳戶產生 */}
+                      {childManager && !canAddChild(s) && onAddBankAccount && (
+                        <RowAction label={`新增銀行帳戶，產生「${s.name}」的子科目`} onClick={onAddBankAccount}>
+                          <Plus size={12} aria-hidden="true" />
+                          新增銀行帳戶
+                        </RowAction>
                       )}
-                      {!armed && selected && <Check size={14} className="shrink-0" />}
-                    </button>
+                    </div>
+                    {childManager && <AddChildForm manager={childManager} parent={s} />}
                     {/* 子科目：縮排＋較淡的副標題樣式，永遠展開顯示於母科目下方，各自可獨立點選（見 DESIGN.md Subject Picker） */}
                     {s.children?.map((child) => {
                       const childSelected = selectedCompanyAccountingSubjectUuid === child.uuid;
                       const childArmed = armedCode === child.uuid;
+                      if (childManager?.editing?.mode === 'rename' && childManager.editing.key === child.uuid) {
+                        return (
+                          <div key={child.uuid}>
+                            <RenameChildForm manager={childManager} parent={s} child={child} />
+                            <RowError manager={childManager} rowKey={child.uuid} />
+                          </div>
+                        );
+                      }
                       return (
-                        <button
-                          key={child.uuid}
-                          type="button"
-                          onClick={() => onChildRowClick(s, child)}
-                          className={`flex w-full items-center justify-between gap-2 py-1.5 pl-11 pr-3 text-left text-xs transition-colors ${
-                            fullScreen ? 'min-h-10 nav:min-h-0' : ''
-                          } ${childSelected ? 'bg-brand-blue/10 font-semibold text-brand-blue' : 'text-neutral-mid hover:bg-surface-cream'}`}
-                        >
-                          <span className="flex min-w-0 items-center gap-2">
-                            <span className="w-20 shrink-0 whitespace-nowrap font-mono tabular-nums text-neutral-mid/80">{child.subjectCode}</span>
-                            <span className="truncate">{child.name}</span>
-                          </span>
-                          {child.balance != null && (
-                            <span className="shrink-0 text-xs tabular-nums text-neutral-mid">{fmtCurrency(child.balance)}</span>
-                          )}
-                          {childArmed && (
-                            <span className="shrink-0 rounded-sm bg-brand-blue px-2 py-1 text-xs font-semibold text-white">確認</span>
-                          )}
-                          {!childArmed && childSelected && <Check size={13} className="shrink-0" />}
-                        </button>
+                        <div key={child.uuid}>
+                          <div className={`flex items-center transition-colors ${childSelected ? 'bg-brand-blue/10' : 'hover:bg-surface-cream'}`}>
+                            <button
+                              type="button"
+                              onClick={() => onChildRowClick(s, child)}
+                              className={`flex w-full min-w-0 items-center justify-between gap-2 py-1.5 pl-11 pr-3 text-left text-xs transition-colors ${
+                                fullScreen ? 'min-h-10 nav:min-h-0' : ''
+                              } ${childSelected ? 'font-semibold text-brand-blue' : 'text-neutral-mid'}`}
+                            >
+                              <span className="flex min-w-0 items-center gap-2">
+                                <span className="w-20 shrink-0 whitespace-nowrap font-mono tabular-nums text-neutral-mid/80">{child.subjectCode}</span>
+                                <span className="truncate">{child.name}</span>
+                              </span>
+                              {child.balance != null && (
+                                <span className="shrink-0 text-xs tabular-nums text-neutral-mid">{fmtCurrency(child.balance)}</span>
+                              )}
+                              {childArmed && (
+                                <span className="shrink-0 rounded-sm bg-brand-blue px-2 py-1 text-xs font-semibold text-white">確認</span>
+                              )}
+                              {!childArmed && childSelected && <Check size={13} className="shrink-0" />}
+                            </button>
+                            {/* 銀行連動的子科目由銀行帳戶管理，不可在此改名或停用 */}
+                            {childManager && !child.bankAccountUuid && (
+                              <>
+                                <RowAction label={`改名「${child.name}」`} disabled={childManager.busy} onClick={() => childManager.startEdit({ mode: 'rename', key: child.uuid })}>
+                                  改名
+                                </RowAction>
+                                <RowAction label={`停用「${child.name}」`} disabled={childManager.busy} onClick={() => childManager.disable(s, child)}>
+                                  停用
+                                </RowAction>
+                              </>
+                            )}
+                          </div>
+                          {childManager && <RowError manager={childManager} rowKey={child.uuid} />}
+                        </div>
                       );
                     })}
+                    {childManager && <InactiveChildren manager={childManager} parent={s} />}
                   </div>
                 );
               })}

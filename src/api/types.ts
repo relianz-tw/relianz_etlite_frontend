@@ -254,6 +254,24 @@ export interface SubjectChildDto {
   balance?: number;
 }
 
+/** 公司子科目 DTO（/ael/subject/company），含停用與銀行連動；科目選擇器的清單仍用 OfficialSubjectDto.children */
+export interface CompanySubjectDto {
+  uuid: string;
+  companyUuid: string;
+  /** 銀行帳戶 uuid；使用者自建的為 null */
+  bankAccountUuid: string | null;
+  parentOfficialAccountingSubjectId: number;
+  parentSubjectCode: string;
+  year: number;
+  subjectCode: string;
+  name: string;
+  debitCreditType: string | null;
+  type: number;
+  calculationType: number;
+  buyOrSell: number;
+  isActive: boolean;
+}
+
 /** 使用者常用科目 DTO（/ael/subject/usage），依 rank 由小到大排序即為常用程度排名 */
 export interface SubjectUsageDto {
   acUuid: string;
