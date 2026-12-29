@@ -1,81 +1,104 @@
 'use client';
 
-import ImportDropSection from '@/components/ImportDropSection';
+import ImportDropSection, { checkUploadFile } from '@/components/ImportDropSection';
+import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import SectionCard from '@/components/ui/SectionCard';
-import { CircleCheck, TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { FileCheck2, Upload } from 'lucide-react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import type { JournalImportController } from '../useJournalImport';
 import { FieldMappingCard } from './FieldMappingCard';
 
 /** 後端單檔上限 100 MiB */
 const MAX_FILE_MB = 100;
+const ACCEPT = '.pdf,.xlsx,.xls,.csv';
 
 function sizeLabel(bytes: number): string {
   const mb = bytes / (1024 * 1024);
   return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
-function ResultRow({ label, children, ok = true }: { label: string; children: React.ReactNode; ok?: boolean }) {
-  const Icon = ok ? CircleCheck : TriangleAlert;
+/** 已上傳的檔案：檔名、欄位對應狀況，與換檔的小按鈕 */
+function UploadedFile({ controller, onSelect }: { controller: JournalImportController; onSelect: (file: File) => void }) {
+  const { batch, parseStatus, mapping, fieldSchema, columnsResolved } = controller;
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (!batch) return null;
+  const mappedCount = fieldSchema.groups.filter(g => g.fields.some(id => mapping[id])).length;
+
+  const handleChange = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    // 清空才能再選同一個檔案
+    e.target.value = '';
+    if (!file) return;
+    const problem = checkUploadFile(file, ACCEPT, MAX_FILE_MB);
+    setError(problem);
+    if (!problem) onSelect(file);
+  };
+
   return (
-    <div className='flex items-start gap-2.5 text-sm'>
-      <Icon size={16} className={`mt-0.5 shrink-0 ${ok ? 'text-semantic-success' : 'text-semantic-warm-dark'}`} />
-      <span className='w-24 shrink-0 text-neutral-mid'>{label}</span>
-      <strong className='font-semibold text-neutral-dark'>{children}</strong>
+    <div>
+      <div className='flex items-center gap-3 rounded-lg border border-neutral-blue-gray/30 bg-white px-4 py-3'>
+        <FileCheck2 size={20} className='shrink-0 text-semantic-success' aria-hidden='true' />
+        <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+          <span className='flex min-w-0 items-baseline gap-2'>
+            <span className='truncate text-sm font-medium text-neutral-dark' title={batch.fileName}>
+              {batch.fileName}
+            </span>
+            <span className='shrink-0 text-xs text-neutral-mid'>{sizeLabel(batch.sizeBytes)}</span>
+          </span>
+          {batch.columns && batch.columns.length > 0 && (
+            <span className={`text-xs ${columnsResolved ? 'text-neutral-mid' : 'text-semantic-warm-dark'}`}>
+              {fieldSchema.groups.length} 個系統欄位中，{mappedCount} 個已對應{columnsResolved ? '' : '，請見下方欄位對應'}
+            </span>
+          )}
+        </div>
+        <input ref={inputRef} type='file' accept={ACCEPT} className='hidden' onChange={handleChange} />
+        <Button variant='outline' size='sm' icon={Upload} className='shrink-0' disabled={parseStatus === 'busy'} onClick={() => inputRef.current?.click()}>
+          上傳新檔案
+        </Button>
+      </div>
+      {error && (
+        <p role='alert' className='mt-2 text-xs text-semantic-error'>
+          {error}
+        </p>
+      )}
     </div>
   );
 }
 
 /** 步驟一：上傳檔案、看辨識結果；系統看不懂的欄位在這裡請使用者指定用途 */
 export function UploadStep({ controller }: { controller: JournalImportController }) {
-  const { batch, parseStatus, uploadFile, resumedBatchId, removeFile, mapping, fieldSchema, columnsResolved } = controller;
-  const mappedCount = fieldSchema.groups.filter(g => g.fields.some(id => mapping[id])).length;
+  const { batch, parseStatus, uploadFile, resumedBatchId, removeFile } = controller;
   // 已經有批次時再選檔：換檔會讓舊檔的欄位對應、補資料、科目選擇全部作廢，先請使用者確認
   const [pendingFile, setPendingFile] = useState<File | null>(null);
-  // 取消換檔時要讓上傳區回到沒選檔的狀態（它自己記著剛選的檔名），靠換 key 重建
-  const [dropKey, setDropKey] = useState(0);
-  const handleSelect = (file: File) => (batch ? setPendingFile(file) : uploadFile(file));
 
   return (
     <>
-      <SectionCard title='上傳日記帳檔案'>
-        <ImportDropSection
-          key={`${dropKey}-${resumedBatchId ?? ''}`}
-          title=''
-          hint={`支援 PDF、Excel、CSV，單檔上限 ${MAX_FILE_MB}MB。格式不同也沒關係，系統會自動辨識欄位與內容。檔案較大時處理需要一些時間，上傳後可以離開此頁，回來會接續進度。`}
-          accept='.pdf,.xlsx,.xls,.csv'
-          maxSizeMB={MAX_FILE_MB}
-          // 沒有確認按鈕，不需要「匯入功能尚未開放」這類提示
-          disabledHint=''
-          onFileSelect={handleSelect}
-          onRemove={removeFile}
-          status={parseStatus === 'busy' ? 'busy' : 'idle'}
-        />
+      <SectionCard title={batch ? '日記帳檔案' : '上傳日記帳檔案'}>
+        {batch ? (
+          <UploadedFile controller={controller} onSelect={setPendingFile} />
+        ) : (
+          <ImportDropSection
+            key={resumedBatchId ?? ''}
+            title=''
+            hint={`支援 PDF、Excel、CSV，單檔上限 ${MAX_FILE_MB}MB。格式不同也沒關係，系統會自動辨識欄位與內容。檔案較大時處理需要一些時間，上傳後可以離開此頁，回來會接續進度。`}
+            accept={ACCEPT}
+            maxSizeMB={MAX_FILE_MB}
+            // 沒有確認按鈕，不需要「匯入功能尚未開放」這類提示
+            disabledHint=''
+            onFileSelect={uploadFile}
+            onRemove={removeFile}
+            status={parseStatus === 'busy' ? 'busy' : 'idle'}
+          />
+        )}
       </SectionCard>
-
-      {batch && batch.columns && batch.columns.length > 0 && (
-        <SectionCard title='辨識結果'>
-          <div className='flex flex-col gap-3'>
-            <ResultRow label='檔案'>
-              {batch.fileName}
-              <span className='ml-2 text-xs font-normal text-neutral-mid'>{sizeLabel(batch.sizeBytes)}</span>
-            </ResultRow>
-            <ResultRow label='欄位對應' ok={columnsResolved}>
-              {fieldSchema.groups.length} 個系統欄位中，{mappedCount} 個已對應{columnsResolved ? '' : '，請見下方欄位對應'}
-            </ResultRow>
-          </div>
-        </SectionCard>
-      )}
 
       <FieldMappingCard key={batch?.batchId} controller={controller} />
 
       <ConfirmDialog
         open={pendingFile !== null}
-        onClose={() => {
-          setPendingFile(null);
-          setDropKey(k => k + 1);
-        }}
+        onClose={() => setPendingFile(null)}
         onConfirm={() => pendingFile && uploadFile(pendingFile)}
         title='要用新檔案覆蓋嗎？'
         message={

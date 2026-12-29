@@ -28,6 +28,14 @@ interface ImportDropSectionProps {
   errorMessage?: string;
 }
 
+/** 檢查副檔名與大小（純前端檢查，不接後端）；合格回傳 null，否則回傳錯誤訊息 */
+export function checkUploadFile(file: File, accept: string, maxSizeMB?: number): string | null {
+  const ext = `.${file.name.split('.').pop()?.toLowerCase() ?? ''}`;
+  if (!accept.split(',').map(a => a.trim().toLowerCase()).includes(ext)) return `不支援的檔案格式，請上傳 ${accept}`;
+  if (maxSizeMB && file.size > maxSizeMB * 1024 * 1024) return `檔案大小超過 ${maxSizeMB}MB 上限`;
+  return null;
+}
+
 export default function ImportDropSection({
   title,
   hint,
@@ -49,17 +57,9 @@ export default function ImportDropSection({
 
   const acceptFile = (file: File | undefined) => {
     if (!file) return;
-    setLocalError(null);
-    // 僅接受符合 accept 副檔名的檔案（純前端檢查，不接後端）
-    const ext = `.${file.name.split('.').pop()?.toLowerCase() ?? ''}`;
-    if (!accept.split(',').map(a => a.trim().toLowerCase()).includes(ext)) {
-      setLocalError(`不支援的檔案格式，請上傳 ${accept}`);
-      return;
-    }
-    if (maxSizeMB && file.size > maxSizeMB * 1024 * 1024) {
-      setLocalError(`檔案大小超過 ${maxSizeMB}MB 上限`);
-      return;
-    }
+    const problem = checkUploadFile(file, accept, maxSizeMB);
+    setLocalError(problem);
+    if (problem) return;
     selectedFileRef.current = file;
     setFileName(file.name);
     onFileSelect?.(file);
