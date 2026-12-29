@@ -5,8 +5,8 @@ import { getFriendlyErrorMessage } from '@/lib/errors';
 import { useEffect, useMemo, useState } from 'react';
 import { duplicateGroupOf, isResolvedOverwrite, type DuplicateGroup } from './checks';
 
-/** 逐頁讀完整份清單時每頁的筆數（後端上限 200） */
-const FETCH_PAGE_SIZE = 200;
+/** 逐頁讀完整份清單時每頁的張數（傳票清單後端上限 100，和科目清單的 200 不同） */
+const FETCH_PAGE_SIZE = 100;
 
 /** 逐頁讀完整份傳票清單 */
 export async function fetchAllVouchers(batchId: string, filter: VoucherQuery['filter'], isCancelled: () => boolean = () => false): Promise<JournalVoucher[]> {
