@@ -95,7 +95,7 @@ export function useImportNavigation(controller: JournalImportController, { onExi
     if (stage === 'upload') {
       if (parseStatus === 'busy' || working !== null) return '處理中，請稍候';
       if (columns.length === 0) return uploadHint;
-      if (!columnsResolved) return '請先完成欄位對應：必填欄位都要對應，且同一個檔案欄位不能對應到兩處';
+      if (!columnsResolved) return '請先完成欄位對應：每個系統欄位都要對應，且同一個檔案欄位不能對應到兩處';
       return undefined;
     }
     if (controller.batch?.status === 'IMPORTED') return undefined;

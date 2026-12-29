@@ -375,7 +375,6 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
   const columns = batch?.columns ?? [];
   const mappingProblems = useMemo(() => findMappingProblems(mapping, fieldSchema), [mapping, fieldSchema]);
   const columnsResolved = columns.length > 0 && mappingProblems.resolved;
-  const detected = useMemo(() => detectedMapping(columns, fieldSchema), [columns, fieldSchema]);
 
   /** 把目前的欄位對應送後端（必填都對應好才送，後端也會驗證）；對應變動後端會讓分析結果失效 */
   const persistMapping = useCallback(async (force = false) => {
@@ -659,7 +658,6 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
     columns,
     mapping,
     fieldSchema,
-    detected,
     mappingProblems,
     columnsResolved,
     changeMapping,
