@@ -65,6 +65,8 @@ export function ReviewStep({ controller, onAddBankAccount, addBankAccountHint }:
   const reconOk = reconciliationOk(summary);
   const failedAccounts = reconciliation.accounts.filter(a => a.passed === false);
   const fileYears = rocYearsOf(period.years);
+  // 沒有任何傳票會匯入時不必對應科目；補正日期後有可匯入的傳票，就會再出現
+  const needsSubjects = period.importable > 0;
 
   if (batch?.frozen) {
     return (
@@ -101,10 +103,10 @@ export function ReviewStep({ controller, onAddBankAccount, addBankAccountHint }:
             }
           />
           <HealthCard
-            ok={subjects.unmapped === 0}
+            ok={needsSubjects ? subjects.unmapped === 0 : null}
             title='科目對應'
-            line={`${subjects.mapped.toLocaleString()} 個已對應　${subjects.unmapped.toLocaleString()} 個待處理`}
-            note={subjects.unmapped > 0 ? '未對應的科目見下方「會計科目」' : '所有科目都已對應系統科目'}
+            line={needsSubjects ? `${subjects.mapped.toLocaleString()} 個已對應　${subjects.unmapped.toLocaleString()} 個待處理` : '不需對應'}
+            note={!needsSubjects ? '沒有傳票會匯入' : subjects.unmapped > 0 ? '未對應的科目見下方「會計科目」' : '所有科目都已對應系統科目'}
           />
         </div>
       </SectionCard>
@@ -139,7 +141,7 @@ export function ReviewStep({ controller, onAddBankAccount, addBankAccountHint }:
       )}
       {hadDuplicates.current && <DuplicateList controller={controller} stepNumber={1} />}
       {hadIssues.current && <IssueList controller={controller} stepNumber={issueStep} />}
-      <SubjectMapping controller={controller} stepNumber={subjectStep} onAddBankAccount={onAddBankAccount} addBankAccountHint={addBankAccountHint} />
+      {needsSubjects && <SubjectMapping controller={controller} stepNumber={subjectStep} onAddBankAccount={onAddBankAccount} addBankAccountHint={addBankAccountHint} />}
     </>
   );
 }
