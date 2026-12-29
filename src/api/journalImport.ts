@@ -59,6 +59,8 @@ export interface JournalColumn {
   samples: string[];
   /** 系統判斷的標準欄位；判斷不出來為 null */
   detectedField: JournalSystemField | null;
+  /** 整份檔案這一欄都沒有值；後端沒讀完整份時不判斷，不會有這個鍵 */
+  empty?: boolean;
 }
 
 /** 標準欄位 → 來源欄表頭名稱（columns[].header 原字串）；未對應的欄位沒有鍵 */

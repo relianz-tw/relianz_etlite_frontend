@@ -11,14 +11,73 @@ export function detectedMapping(columns: JournalColumn[], { requiredOneOf }: Jou
   columns.forEach(column => {
     if (column.detectedField && !mapping[column.detectedField]) mapping[column.detectedField] = String(column.index);
   });
-  // 擇一的寫法被辨識出超過一組時只帶入一組（後端不接受並存）：取第一個完整的組
-  const complete = requiredOneOf.find(group => group.every(id => mapping[id]));
-  if (complete) {
+  // 擇一的寫法只帶入一組（後端不接受並存）：先取完整的，都不完整就取有辨識到的
+  const chosen = requiredOneOf.find(group => group.every(id => mapping[id])) ?? requiredOneOf.find(group => group.some(id => mapping[id]));
+  if (chosen) {
     requiredOneOf.forEach(group => {
-      if (group !== complete) group.forEach(id => delete mapping[id]);
+      if (group !== chosen) group.forEach(id => delete mapping[id]);
     });
   }
   return mapping;
+}
+
+/** 看起來是單獨的「年度」欄：先看表頭，表頭看不出來再看範例是不是都像年份 */
+function isYearColumn({ header, samples }: JournalColumn): boolean {
+  if (/日|月|date/i.test(header)) return false;
+  if (/年|year/i.test(header)) return true;
+  const values = samples.map(s => s.trim()).filter(Boolean);
+  return (
+    values.length > 0 &&
+    values.every(value => {
+      const year = /^(?:民國)?([1-9]\d{1,3})年?$/.exec(value)?.[1];
+      return year !== undefined && ((Number(year) >= 50 && Number(year) <= 200) || (Number(year) >= 1950 && Number(year) <= 2100));
+    })
+  );
+}
+
+/** 看起來是科目代號：範例都是數字（可含 - 與 .） */
+const isCodeColumn = ({ samples }: JournalColumn): boolean => {
+  const values = samples.map(s => s.trim()).filter(Boolean);
+  return values.length > 0 && values.every(value => /^\d[\d.-]*$/.test(value));
+};
+
+/** 同一格放一或兩個檔案欄位時，決定各自是哪個系統欄位；分不出來時先放的是主要欄位 */
+function assignInGroup(ids: JournalSystemField[], placed: JournalColumn[]): FieldMappingState {
+  const [main, extra] = ids;
+  if (extra === 'fiscalYear') {
+    const year = placed.find(isYearColumn);
+    // 兩欄都不是年度時，後放的取代先放的
+    const date = placed.filter(c => c !== year).at(-1);
+    return { ...(date && { [main]: String(date.index) }), ...(year && { [extra]: String(year.index) }) };
+  }
+  const ordered = extra === 'subjectName' && placed.length === 2 && !isCodeColumn(placed[0]) && isCodeColumn(placed[1]) ? [placed[1], placed[0]] : placed;
+  return Object.fromEntries(ordered.map((column, i) => [ids[i], String(column.index)]));
+}
+
+/** 重新決定一格裡放了哪些欄位 */
+function withGroup(mapping: FieldMappingState, ids: JournalSystemField[], placed: JournalColumn[]): FieldMappingState {
+  const next = { ...mapping };
+  ids.forEach(id => delete next[id]);
+  return { ...next, ...assignInGroup(ids, placed) };
+}
+
+/** 某一格目前放了哪些檔案欄位，主要欄位在前 */
+export const columnsIn = (mapping: FieldMappingState, ids: JournalSystemField[], columns: JournalColumn[]): JournalColumn[] =>
+  ids.flatMap(id => columns.filter(c => String(c.index) === mapping[id]));
+
+/** 把檔案欄位從原本的位置拿掉；同一格還有另一欄時由它遞補 */
+export function removeColumn(mapping: FieldMappingState, slots: JournalSystemField[][], columns: JournalColumn[], index: number): FieldMappingState {
+  const slot = slots.find(ids => ids.some(id => mapping[id] === String(index)));
+  if (!slot) return mapping;
+  return withGroup(mapping, slot, columnsIn(mapping, slot, columns).filter(c => c.index !== index));
+}
+
+/** 把檔案欄位放進一格；格子滿了就換掉最後一個，被換掉的回到未對應 */
+export function placeColumn(mapping: FieldMappingState, slots: JournalSystemField[][], columns: JournalColumn[], index: number, target: JournalSystemField[]): FieldMappingState {
+  const column = columns.find(c => c.index === index);
+  if (!column || target.some(id => mapping[id] === String(index))) return mapping;
+  const cleared = removeColumn(mapping, slots, columns, index);
+  return withGroup(cleared, target, [...columnsIn(cleared, target, columns).slice(0, target.length - 1), column]);
 }
 
 /** 欄位對應的問題：必填沒對應、擇一寫法都不完整或多組混用，以及被重複對應的檔案欄位（一個檔案欄位只能對到一個系統欄位） */
@@ -50,8 +109,9 @@ export function defaultFieldGroups(fields: JournalFieldDef[], requiredOneOf: Jou
   return groups;
 }
 
-/** 借貸金額的寫法，用一般人看得懂的說法 */
-export const amountStyleLabel = (ids: JournalSystemField[]): string => (ids.includes('drcr') ? '金額只有一欄，另一欄寫借或貸' : '借方、貸方分成兩欄');
+/** 借貸金額的兩種寫法，「借方金額＋貸方金額」最直覺，排在前面當預設 */
+export const orderAmountStyles = (requiredOneOf: JournalSystemField[][]): JournalSystemField[][] =>
+  [...requiredOneOf].sort((a, b) => Number(a.includes('drcr')) - Number(b.includes('drcr')));
 
 /** 後端問題碼 → 畫面文字；一張傳票可能同時有多個 */
 const ISSUE_LABELS: Record<string, string> = {

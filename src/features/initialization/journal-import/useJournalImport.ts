@@ -34,7 +34,6 @@ import {
   type JournalJob,
   type JournalMapping,
   type JournalSummary,
-  type JournalSystemField,
   type SubjectChoice,
   type VoucherFixBody,
   type JobKind,
@@ -45,7 +44,7 @@ import {
 import { initialProgress, watchJob, type JobProgress } from '@/api/journalImportEvents';
 import { ApiError, getFriendlyErrorMessage } from '@/lib/errors';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { defaultFieldGroups, detectedMapping, EMPTY_FIELD_SCHEMA, findMappingProblems, toDuplicateWording, type FieldMappingState } from './checks';
+import { defaultFieldGroups, detectedMapping, EMPTY_FIELD_SCHEMA, findMappingProblems, toDuplicateWording, type FieldMappingState, orderAmountStyles } from './checks';
 import type { JournalImportDraft } from './types';
 import { fetchAllVouchers, useIssueVouchers } from './useIssueVouchers';
 
@@ -172,7 +171,8 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
       setSummary(fresh.status === 'ANALYZED' || fresh.status === 'IMPORTED' ? fresh.summary : null);
       let schema = EMPTY_FIELD_SCHEMA;
       if (fresh.columns?.length) {
-        const { fields = [], requiredOneOf = [], groups } = await getColumns(id);
+        const { fields = [], groups, ...rest } = await getColumns(id);
+        const requiredOneOf = orderAmountStyles(rest.requiredOneOf ?? []);
         if (fields.length === 0) setError('讀不到系統欄位清單，請稍後重新整理再試。');
         schema = { fields, requiredOneOf, groups: groups?.length ? groups : defaultFieldGroups(fields, requiredOneOf) };
         setFieldSchema(schema);
@@ -394,11 +394,11 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
   const persistRef = useRef(persistMapping);
   persistRef.current = persistMapping;
 
-  /** 指定系統欄位對應到哪個檔案欄位（空字串 = 不對應）；全部合規後稍等一下自動存到後端 */
-  const chooseField = useCallback(
-    (field: JournalSystemField, index: string) => {
+  /** 更改欄位對應；全部合規後稍等一下自動存到後端 */
+  const changeMapping = useCallback(
+    (update: (prev: FieldMappingState) => FieldMappingState) => {
       mappingDirty.current = true;
-      setMapping(prev => ({ ...prev, [field]: index }));
+      setMapping(update);
       window.clearTimeout(mappingTimer.current);
       mappingTimer.current = window.setTimeout(() => {
         if (findMappingProblems(mappingStateRef.current, fieldSchemaRef.current).resolved) persistRef.current().catch(() => undefined);
@@ -662,7 +662,7 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
     detected,
     mappingProblems,
     columnsResolved,
-    chooseField,
+    changeMapping,
     analyze,
     error,
     clearError: () => setError(''),

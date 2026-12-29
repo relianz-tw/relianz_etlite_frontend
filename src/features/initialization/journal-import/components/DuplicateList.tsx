@@ -9,12 +9,13 @@ import SectionCard from '@/components/ui/SectionCard';
 import StepNumber from '@/components/ui/StepNumber';
 import { fmtCurrency, formatYyyymmddRoc } from '@/lib/utils';
 import { CircleCheck, Lock } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { DUPLICATE_GROUPS, type DuplicateGroup } from '../checks';
 import type { JournalImportController } from '../useJournalImport';
 import { CompareDialog } from './CompareDialog';
 import { ImportedEntryList } from './ImportedEntryList';
 import { OverwriteDialog } from './OverwriteDialog';
+import { SameNumberPicker } from './SameNumberPicker';
 import { useLocalPage } from './useLocalPage';
 import { VoucherFixModal } from './VoucherFixModal';
 
@@ -26,7 +27,7 @@ const MERGED_VOUCHER_MESSAGE = '檔案裡同號的傳票已合併成這一張，
 const GROUP_TEXT: Record<DuplicateGroup, { title: string; description: string }> = {
   inFile: {
     title: '檔案內重複',
-    description: '同一份檔案裡，有相同號碼、相同日期的傳票。一個號碼只能有一張，請修改號碼、刪掉重複的明細，或不匯入。',
+    description: '同一份檔案裡，有相同號碼、相同日期的傳票。一個號碼只能有一張，請選一張匯入，其他的不會匯入；如果都要匯入，請改其中一張的號碼。',
   },
   inLedger: {
     title: '帳簿已有同號傳票',
@@ -85,7 +86,17 @@ function DuplicateGroupList({ group, vouchers, waitingFor, controller, openDialo
   const [confirming, setConfirming] = useState<BulkAction | null>(null);
   const [bulkRunning, setBulkRunning] = useState(false);
   const failedCount = vouchers.filter(v => failures[v.voucherKey]).length;
-  const page = useLocalPage(vouchers, PAGE_SIZE);
+  // 檔案內重複：同號同日的放在一起選；其他種類一張一列
+  const sets = useMemo(() => {
+    if (group !== 'inFile') return vouchers.map(v => [v]);
+    const byNumber = new Map<string, JournalVoucher[]>();
+    vouchers.forEach(v => {
+      const key = `${v.date}|${v.voucherNo}`;
+      byNumber.set(key, [...(byNumber.get(key) ?? []), v]);
+    });
+    return Array.from(byNumber.values());
+  }, [group, vouchers]);
+  const page = useLocalPage(sets, PAGE_SIZE);
   const disabled = waitingFor !== null || pendingKey !== null || bulkRunning || issues.loading;
 
   const run = async (key: string, action: () => Promise<string | null>) => {
@@ -94,6 +105,17 @@ function DuplicateGroupList({ group, vouchers, waitingFor, controller, openDialo
     const message = await action();
     setPendingKey(null);
     if (message) setFailures({ [key]: group === 'inFile' && message.includes('沒有重複') ? MERGED_VOUCHER_MESSAGE : message });
+  };
+
+  const keepOne = async (keep: JournalVoucher, set: JournalVoucher[]) => {
+    setPendingKey(keep.voucherKey);
+    setFailures({});
+    const failed = await resolveDuplicates(
+      set.filter(v => v !== keep).map(v => v.voucherKey),
+      'skip',
+    );
+    setPendingKey(null);
+    setFailures(failed);
   };
 
   const runBulk = async ({ resolution }: BulkAction) => {
@@ -148,8 +170,22 @@ function DuplicateGroupList({ group, vouchers, waitingFor, controller, openDialo
       )}
 
       <ul className='flex flex-col gap-3'>
-        {page.items.map(voucher => {
+        {page.items.map(set => {
+          const voucher = set[0];
           const key = voucher.voucherKey;
+          if (set.length > 1) {
+            return (
+              <SameNumberPicker
+                key={key}
+                vouchers={set}
+                disabled={disabled}
+                frozen={frozen}
+                failures={failures}
+                onKeep={keep => void keepOne(keep, set)}
+                onEdit={v => openDialog({ type: 'edit', voucher: v })}
+              />
+            );
+          }
           return (
             <li key={key} className='flex flex-col gap-3 rounded-md bg-surface-off-white p-3'>
               <div className='flex flex-col gap-3 nav:flex-row nav:items-center nav:justify-between'>
