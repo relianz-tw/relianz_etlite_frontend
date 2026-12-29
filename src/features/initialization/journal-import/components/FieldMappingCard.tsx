@@ -4,7 +4,7 @@ import type { JournalColumn, JournalFieldGroup, JournalSystemField } from '@/api
 import SectionCard from '@/components/ui/SectionCard';
 import { ArrowLeftRight, FileSpreadsheet, GripVertical, Layers, Plus, X, Zap } from 'lucide-react';
 import { Fragment, useState, type DragEvent, type ReactNode } from 'react';
-import { columnsIn, looksReversed, orderSlot, placeColumn, removeColumn, swapColumns } from '../checks';
+import { columnsIn, looksReversed, missingAmountField, orderSlot, placeColumn, removeColumn, swapColumns } from '../checks';
 import type { JournalImportController } from '../useJournalImport';
 
 interface HeaderChipProps {
@@ -92,23 +92,20 @@ function DropArea({ onDropColumn, className, children }: { onDropColumn: (onto: 
  * 欄位對應：左邊是檔案裡還沒用到的表頭，右邊是系統需要的欄位，把表頭拖過去就完成對應。
  * 系統已辨識的先放好並標綠框；整欄沒有資料的表頭不顯示。
  * 一個系統欄位由兩個表頭組成時用「＋」相連，前後順序代表用途，可以對調。
- * 借貸金額預設放「借方金額」「貸方金額」；檔案金額只有一欄、另一欄寫借或貸時改放「借貸方向＋金額」。
+ * 借貸金額只有一格：放「借方金額＋貸方金額」或「借貸方向＋金額」都可以，由內容判斷是哪一種。
  */
 export function FieldMappingCard({ controller }: { controller: JournalImportController }) {
   const { columns, mapping, fieldSchema, changeMapping } = controller;
   const { fields, requiredOneOf, groups } = fieldSchema;
-  /** 使用者指定的借貸寫法（requiredOneOf 的第幾組）；null 表示照目前的對應判斷 */
-  const [pickedStyle, setPickedStyle] = useState<number | null>(null);
   /** 點選或拖曳中的表頭 */
   const [selected, setSelected] = useState<number | null>(null);
   const [dragging, setDragging] = useState<number | null>(null);
   if (columns.length === 0 || fields.length === 0) return null;
 
-  const complete = requiredOneOf.findIndex(ids => ids.every(id => mapping[id]));
-  const partial = requiredOneOf.findIndex(ids => ids.some(id => mapping[id]));
-  const style = pickedStyle ?? (complete >= 0 ? complete : Math.max(partial, 0));
   const oneOfIds = requiredOneOf.flat();
   const isAmountGroup = (group: JournalFieldGroup) => group.fields.some(id => oneOfIds.includes(id));
+  // 借貸金額排最後，其他照後端給的順序
+  const rows = [...groups].sort((a, b) => Number(isAmountGroup(a)) - Number(isAmountGroup(b)));
   const used = new Set(fields.map(f => mapping[f.id]).filter(Boolean));
   const unused = columns.filter(c => !used.has(String(c.index)) && !c.empty && (c.header || c.samples.length > 0));
 
@@ -116,14 +113,11 @@ export function FieldMappingCard({ controller }: { controller: JournalImportCont
     setSelected(null);
     setDragging(null);
     if (index === null) return;
-    // 動到借貸欄位時固定在目前的寫法，不會因為暫時沒放完整就跳走
-    setPickedStyle(style);
     changeMapping(prev => (target ? placeColumn(prev, columns, index, target) : removeColumn(prev, index)));
   };
 
   const swap = (ids: JournalSystemField[]) => {
     setSelected(null);
-    setPickedStyle(style);
     changeMapping(prev => swapColumns(prev, ids));
   };
 
@@ -133,20 +127,6 @@ export function FieldMappingCard({ controller }: { controller: JournalImportCont
     if (from < 0) return place(dragging, ids);
     setDragging(null);
     if (placed.length === 2 && onto !== dragging && (onto !== null || from === 0)) swap(ids);
-  };
-
-  /** 換寫法：清掉另一種的對應（後端不接受並存），這一種有辨識到、又沒被用掉的先帶入 */
-  const pickStyle = (next: number) => {
-    setPickedStyle(next);
-    changeMapping(prev => {
-      const result = { ...prev };
-      oneOfIds.filter(id => !requiredOneOf[next].includes(id)).forEach(id => delete result[id]);
-      requiredOneOf[next].forEach(id => {
-        const found = columns.find(c => c.detectedField === id && !Object.values(result).includes(String(c.index)));
-        if (!result[id] && found) result[id] = String(found.index);
-      });
-      return result;
-    });
   };
 
   const renderChip = (column: JournalColumn, slot?: JournalSystemField[]) => (
@@ -195,7 +175,7 @@ export function FieldMappingCard({ controller }: { controller: JournalImportCont
         {missing.length > 0 && <span className='text-xs text-semantic-error'>{placed.length > 0 ? `還缺「${missingLabel}」，請再放入對應的表頭` : '請放入對應的表頭'}</span>}
         {looksReversed(ids, placed) && (
           <span className='text-xs text-semantic-error'>
-            順序好像反了，應該是「{placed[1].header}」＋「{placed[0].header}」
+            順序有誤，請調整為「{placed[1].header}」＋「{placed[0].header}」
           </span>
         )}
       </div>
@@ -245,27 +225,15 @@ export function FieldMappingCard({ controller }: { controller: JournalImportCont
             <Layers size={16} aria-hidden='true' />
             系統欄位
           </h3>
-          {groups.map(group =>
-            isAmountGroup(group) ? (
-              <div key={group.id} className='flex flex-col gap-3'>
-                {requiredOneOf[style]?.includes('drcr')
-                  ? renderRow(requiredOneOf[style], group.label, '借貸方向＋金額', requiredOneOf[style])
-                  : (requiredOneOf[style] ?? []).map(id => renderRow([id], fields.find(f => f.id === id)?.label ?? id, '', [id]))}
-                {requiredOneOf.length === 2 && (
-                  <button type='button' onClick={() => pickStyle(1 - style)} className='min-h-11 self-start px-3 text-left text-[13px] text-brand-blue underline underline-offset-2 nav:min-h-0'>
-                    {!requiredOneOf[style]?.includes('drcr') ? '檔案的金額只有一欄，另一欄寫借或貸？改放「借貸方向＋金額」' : '改回放「借方金額」「貸方金額」'}
-                  </button>
-                )}
-              </div>
-            ) : (
-              renderRow(
-                orderSlot(group.fields),
-                group.label,
-                group.hint,
-                fields.filter(f => f.required && group.fields.includes(f.id)).map(f => f.id),
-              )
-            ),
-          )}
+          {rows.map(group => {
+            if (!isAmountGroup(group)) {
+              const requiredIds = fields.filter(f => f.required && group.fields.includes(f.id)).map(f => f.id);
+              return renderRow(orderSlot(group.fields), group.label, group.hint, requiredIds);
+            }
+            const missing = missingAmountField(mapping);
+            const empty = !oneOfIds.some(id => mapping[id]);
+            return renderRow(orderSlot(group.fields), group.label, '借方金額＋貸方金額，或借貸方向＋金額', empty ? oneOfIds : missing ? [missing] : []);
+          })}
         </div>
       </div>
     </SectionCard>

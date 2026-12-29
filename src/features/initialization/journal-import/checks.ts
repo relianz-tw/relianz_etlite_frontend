@@ -41,22 +41,73 @@ const isCodeColumn = ({ samples }: JournalColumn): boolean => {
   return values.length > 0 && values.every(value => /^\d[\d.-]*$/.test(value));
 };
 
-/** 看起來是「借或貸」的方向欄：先看表頭（有的檔案用 1、2 代表借貸，範例看不出來），再看範例 */
-const isDirectionColumn = ({ header, samples }: JournalColumn): boolean => {
+/** 看起來是「借或貸」的方向欄：先看表頭與系統辨識，再看範例（有的檔案用 1、2 代表借貸） */
+const isDirectionColumn = ({ header, samples, detectedField }: JournalColumn): boolean => {
   if (/金額|amount/i.test(header)) return false;
-  if (/借.*貸|方向|dr.*cr/i.test(header)) return true;
+  if (detectedField === 'drcr' || /借.*貸|方向|dr.*cr/i.test(header)) return true;
   const values = samples.map(s => s.trim()).filter(Boolean);
-  return values.length > 0 && values.every(value => /^(借|貸|借方|貸方|dr?|cr?|debit|credit)\.?$/i.test(value));
+  return values.length > 0 && values.every(value => /^(借|貸|借方|貸方|dr?|cr?|debit|credit|[12])\.?$/i.test(value));
 };
 
+/** 借貸金額的欄位是哪一種；看不出來回傳 null */
+function amountFieldOf(column: JournalColumn): JournalSystemField | null {
+  if (isDirectionColumn(column)) return 'drcr';
+  if (/貸|credit/i.test(column.header)) return 'creditAmount';
+  if (/借|debit/i.test(column.header)) return 'debitAmount';
+  const { detectedField } = column;
+  return detectedField && ['amount', 'debitAmount', 'creditAmount'].includes(detectedField) ? detectedField : null;
+}
+
+/** 借貸金額的兩種寫法，陣列順序就是畫面上由前到後的順序 */
+const AMOUNT_PAIRS: JournalSystemField[][] = [
+  ['debitAmount', 'creditAmount'],
+  ['drcr', 'amount'],
+];
+const pairOf = (field: JournalSystemField) => AMOUNT_PAIRS.find(pair => pair.includes(field)) ?? AMOUNT_PAIRS[0];
+
+/**
+ * 把一個檔案欄位放進「借貸金額」，由內容決定是哪一種寫法，使用者不必先選。
+ * 已經放滿又放入另一種寫法的欄位時整組換掉，另一半有辨識到就一起帶入。
+ */
+function placeAmount(mapping: FieldMappingState, columns: JournalColumn[], column: JournalColumn): FieldMappingState {
+  const ids = AMOUNT_PAIRS.flat();
+  const current = columnsIn(mapping, ids, columns);
+  const field = amountFieldOf(column);
+  const next = { ...mapping };
+  if (current.length >= 2) {
+    const currentPair = pairOf(ids.find(id => mapping[id]) as JournalSystemField);
+    if (!field || currentPair.includes(field)) return { ...next, [field ?? currentPair[1]]: String(column.index) };
+    ids.forEach(id => delete next[id]);
+    const partner = pairOf(field).find(id => id !== field) as JournalSystemField;
+    const found = columns.find(c => c.index !== column.index && c.detectedField === partner && !Object.values(next).includes(String(c.index)));
+    return { ...next, [field]: String(column.index), ...(found && { [partner]: String(found.index) }) };
+  }
+  ids.forEach(id => delete next[id]);
+  if (current.length === 0) return { ...next, [field ?? 'amount']: String(column.index) };
+  const placed = [current[0], column];
+  const direction = placed.find(isDirectionColumn);
+  const reversed = direction ? direction === column : amountFieldOf(placed[0]) === 'creditAmount' || amountFieldOf(placed[1]) === 'debitAmount';
+  const ordered = reversed ? [placed[1], placed[0]] : placed;
+  const pair = direction ? ['drcr', 'amount'] : ['debitAmount', 'creditAmount'];
+  return { ...next, [pair[0]]: String(ordered[0].index), [pair[1]]: String(ordered[1].index) };
+}
+
+/** 借貸金額還缺哪一個欄位；還沒放或已完整回傳 null */
+export function missingAmountField(mapping: FieldMappingState): JournalSystemField | null {
+  const field = AMOUNT_PAIRS.flat().find(id => mapping[id]);
+  return (field && pairOf(field).find(id => !mapping[id])) || null;
+}
+
 /** 可以放兩張的格子，畫面上由前到後的順序；順序就是用途，例如傳票日期固定是「年度＋日期」 */
-export const orderSlot = (ids: JournalSystemField[]): JournalSystemField[] => (ids.includes('fiscalYear') ? ['fiscalYear', ...ids.filter(id => id !== 'fiscalYear')] : ids);
+export const orderSlot = (ids: JournalSystemField[]): JournalSystemField[] => {
+  if (ids.includes('drcr')) return AMOUNT_PAIRS.flat();
+  return ids.includes('fiscalYear') ? ['fiscalYear', ...ids.filter(id => id !== 'fiscalYear')] : ids;
+};
 
 /** 依內容判斷這個檔案欄位適合一格裡的哪個位置；看不出來回傳 null */
 function guessField(ids: JournalSystemField[], column: JournalColumn): JournalSystemField | null {
   if (ids.length < 2) return ids[0];
   if (ids.includes('fiscalYear')) return isYearColumn(column) ? 'fiscalYear' : 'date';
-  if (ids.includes('drcr')) return isDirectionColumn(column) ? 'drcr' : 'amount';
   if (ids.includes('subjectName')) return isCodeColumn(column) ? 'subject' : null;
   return null;
 }
@@ -80,10 +131,9 @@ export function placeColumn(mapping: FieldMappingState, columns: JournalColumn[]
   const column = columns.find(c => c.index === index);
   if (!column || target.some(id => mapping[id] === String(index))) return mapping;
   const next = removeColumn(mapping, index);
+  if (target.includes('drcr')) return placeAmount(next, columns, column);
   const free = target.find(id => !next[id]);
-  let field = guessField(target, column) ?? free ?? target[target.length - 1];
-  // 金額已經有了、方向還空著：看不出是方向的寫法也先放到空的位置，不要把金額擠掉
-  if (field === 'amount' && next.amount && free) field = free;
+  const field = guessField(target, column) ?? free ?? target[target.length - 1];
   const occupant = columns.find(c => String(c.index) === next[field]);
   // 代號後放時，先放的名稱讓到後面；其他情況同位置只能有一張
   if (occupant && free && field === 'subject' && !isCodeColumn(occupant)) next[free] = String(occupant.index);
@@ -92,15 +142,18 @@ export function placeColumn(mapping: FieldMappingState, columns: JournalColumn[]
 }
 
 /** 對調一格裡兩張的前後順序 */
-export function swapColumns(mapping: FieldMappingState, [first, second]: JournalSystemField[]): FieldMappingState {
-  return { ...mapping, [first]: mapping[second], [second]: mapping[first] };
+export function swapColumns(mapping: FieldMappingState, ids: JournalSystemField[]): FieldMappingState {
+  const [first, second] = ids.filter(id => mapping[id]);
+  return second ? { ...mapping, [first]: mapping[second], [second]: mapping[first] } : mapping;
 }
 
 /** 兩張的內容看起來都比較適合對方的位置（例如日期排在年度前面） */
 export function looksReversed(ids: JournalSystemField[], placed: JournalColumn[]): boolean {
-  if (ids.length !== 2 || placed.length !== 2) return false;
-  if (ids.includes('subjectName')) return !isCodeColumn(placed[0]) && isCodeColumn(placed[1]);
-  return guessField(ids, placed[0]) === ids[1] && guessField(ids, placed[1]) === ids[0];
+  if (placed.length !== 2) return false;
+  const [first, second] = placed;
+  if (ids.includes('drcr')) return (!isDirectionColumn(first) && isDirectionColumn(second)) || (amountFieldOf(first) === 'creditAmount' && amountFieldOf(second) === 'debitAmount');
+  if (ids.includes('subjectName')) return !isCodeColumn(first) && isCodeColumn(second);
+  return guessField(ids, first) === ids[1] && guessField(ids, second) === ids[0];
 }
 
 /** 欄位對應的問題：必填沒對應、擇一寫法都不完整或多組混用，以及被重複對應的檔案欄位（一個檔案欄位只能對到一個系統欄位） */
