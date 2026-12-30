@@ -275,11 +275,11 @@ export function DuplicateList({ controller, stepNumber }: { controller: JournalI
         <h2 className='text-base font-semibold text-neutral-dark'>{duplicateCount > 0 ? `${duplicateCount.toLocaleString()} 張傳票重複，需要您決定` : '重複的傳票都已處理'}</h2>
       </div>
       {duplicateCount > 0 ? (
-        <p className='text-sm leading-relaxed text-neutral-dark'>請由上往下處理。選好的結果可以在下一步「確認匯入」撤回。</p>
+        <p className='text-sm leading-relaxed text-neutral-dark'>請由上往下處理。選好的結果可以在下一步「{controller.confirmStageLabel}」撤回。</p>
       ) : (
         <p className='flex items-center gap-2 text-sm font-semibold text-semantic-success'>
           <CircleCheck size={16} aria-hidden='true' />
-          可在下一步「確認匯入」查看或撤回您的選擇
+          可在下一步「{controller.confirmStageLabel}」查看或撤回您的選擇
         </p>
       )}
 

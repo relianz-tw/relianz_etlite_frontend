@@ -2,23 +2,24 @@
 
 import { useInitialization } from '../../state/InitializationContext';
 import { isMaskedValue, lockedCoverValues, STEP } from '../../state/initializationReducer';
-import { useFormMetadata } from '../../hooks/useFormMetadata';
 import { useAddressPostal } from '../../hooks/useAddressPostal';
 import { isSameAddress } from '../../utils/addressCompare';
-import { ORG_TYPE_LABEL, findFormInMessage, formTitleOf, getCurrentOpenYear, getDefaultFormYear, getFormItem, getPageLabel, isIntroPage, isPageFilled, resolveReportPage, resolveToday } from '../../reports';
+import { saveOpeningSetup } from '../../utils/saveOpeningSetup';
+import { StageProgress } from '../../journal-import/components/StageProgress';
+import type { JournalImportDraft } from '../../journal-import/types';
+import { useJournalImport, WORKING_TITLES } from '../../journal-import/useJournalImport';
+import { ORG_TYPE_LABEL, findFormInMessage, formTitleOf, getPageLabel, isIntroPage, isPageFilled, resolveReportPage } from '../../reports';
 import { orgTypeMatchesName } from '../../reports/registrationDocs';
-import { toOpeningBalancePayload } from '../../reports/balanceSheetMapping';
 import { buildConfirmForms } from '../../reports/confirmPayload';
 import { createDefaultOtherChannel } from '@/api/channelRules';
-import { saveInitializationCompany, saveOpeningBalance } from '@/api/initialization';
-import { confirmCit, saveOpeningDate } from '@/api/peit';
+import { confirmCit } from '@/api/peit';
 import { StepPageHeader } from '@/components/initialization/StepPageHeader';
 import Button from '@/components/ui/Button';
 import SectionCard from '@/components/ui/SectionCard';
 import { getFriendlyErrorMessage } from '@/lib/errors';
-import { fmtCurrency, formatYyyymmddRoc, toRocYyyMmDd } from '@/lib/utils';
+import { fmtCurrency, formatYyyymmddRoc } from '@/lib/utils';
 import { TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { toast } from 'sonner';
 
 /** 確認開帳失敗時要顯示的內容；formCode 對得到時附「回去修正」直接跳到該份文件 */
@@ -31,16 +32,17 @@ export function Step5Confirm() {
   const { state, dispatch } = useInitialization();
   const [submitting, setSubmitting] = useState(false);
   const [confirmError, setConfirmError] = useState<ConfirmError | null>(null);
+  // 日記帳在上一步只準備好內容，這裡接回同一批，確認開帳時才寫進帳簿
+  const saveJournal = useCallback((patch: Partial<JournalImportDraft>) => dispatch({ type: 'SET_JOURNAL_IMPORT', payload: patch }), [dispatch]);
+  const journal = useJournalImport({ saved: state.journalImport, save: saveJournal, wizard: { openingDate: state.openingBalance.baseDate, saveOpening: () => saveOpeningSetup(state) } });
+  const busy = submitting || journal.working !== null;
+  // 送出後批次狀態會變動，這時不顯示「尚未完成」
+  const journalMessage = busy ? '' : journal.error || (journal.restoring ? '' : (journal.wizardBlock ?? ''));
   const balanceSheetFields = state.reports.CIT_BALANCE_SHEET.fields;
   const totalAssets = Number(balanceSheetFields.BS_1000?.value) || 0; // 資產總計
   const totalLiabilitiesAndEquity = Number(balanceSheetFields.BS_9000?.value) || 0; // 負債及權益總計
   const isBalanced = totalAssets === totalLiabilitiesAndEquity;
   const hasReports = state.operatingStatus === 'over_one_year';
-  const openYear = state.openYear ?? getCurrentOpenYear(resolveToday(state.simulatedDate));
-
-  // 期初餘額的科目清單取自資產負債表 metadata（與步驟 4 同年度，快取命中不會重打 API）
-  const balanceYear = state.reportYears.CIT_BALANCE_SHEET ?? getDefaultFormYear('CIT_BALANCE_SHEET', openYear);
-  const { page: balancePage } = useFormMetadata(getFormItem('CIT_BALANCE_SHEET').formNo, balanceYear);
 
   // 尚未填寫的頁面：只提醒不阻擋，點了可跳回該頁補填（補完用「下一頁」走回確認頁）
   const missingPages = hasReports
@@ -107,40 +109,18 @@ export function Step5Confirm() {
       return;
     }
 
-    // 開帳日（步驟 2 的開帳基準日）重送會覆寫，故重試安全
-    const openingDate = toRocYyyMmDd(state.openingBalance.baseDate);
-
-    if (!hasReports) {
-      // 未滿一年：公司資料與開帳日是這條路線僅有的寫入，失敗就擋在這一步
-      // （避免重蹈 cashflow /startUp 失敗仍照樣前進的問題）
-      try {
-        await saveInitializationCompany({
-          orgType: state.orgType ?? '',
-          taxId: state.company.taxId,
-          companyName: state.company.name,
-          representative: state.company.representative,
-          address: state.company.address,
-          phone: state.company.phone,
-          taxRegNo: state.company.taxRegNo,
-          zipCode: state.company.zipCode,
-          contactName: state.company.contactName,
-          contactPhone: state.company.contactPhone,
-          contactEmail: state.company.contactEmail,
-        });
-        await saveOpeningDate(openingDate);
-      } catch (error) {
-        toast.error(getFriendlyErrorMessage(error, '公司資料儲存失敗，請稍後再試'));
-        setSubmitting(false);
-        return;
-      }
-    } else {
-      // 滿一年不送 company：這條路線沒有郵寄區號與聯絡人欄位，後端必填驗證必然回 400
-      saveOpeningDate(openingDate).catch(() => {});
-      saveOpeningBalance({
-        userUuid: state.userUuid,
-        baseDate: state.openingBalance.baseDate,
-        ...toOpeningBalancePayload(balanceSheetFields, balancePage),
-      }).catch(() => {});
+    // 公司資料與開帳日失敗就擋在這一步（避免重蹈 cashflow /startUp 失敗仍照樣前進的問題）；重送會覆寫，故重試安全
+    try {
+      await saveOpeningSetup(state);
+    } catch (error) {
+      setConfirmError({ message: `開帳基準日儲存失敗，請再按一次確認。${getFriendlyErrorMessage(error, '')}` });
+      setSubmitting(false);
+      return;
+    }
+    // 日記帳放在開帳日之後、最後才寫：後端會核對分析時的開帳日。失敗原因由 journal.error 顯示，再按一次會接續
+    if (state.journalImport.batchId && !(await journal.confirmImport())) {
+      setSubmitting(false);
+      return;
     }
     // 開帳資料都寫入後才建預設銷售管道「其他」（收款帳戶由上一頁的銀行帳戶頁選定）。
     // 開帳本身已經完成，建管道失敗不回頭擋使用者：設定頁與第一次新增銷項交易時都還有既有的開通入口可補
@@ -159,12 +139,34 @@ export function Step5Confirm() {
       <StepPageHeader
         kicker='確認'
         title='確認開帳'
-        nav={{ onPrev: () => dispatch({ type: 'PREV_STEP' }), onNext: handleConfirm, nextLabel: submitting ? '儲存中…' : '確認開帳', nextDisabled: submitting }}
+        nav={{
+          onPrev: busy ? undefined : () => dispatch({ type: 'PREV_STEP' }),
+          onNext: handleConfirm,
+          nextLabel: busy ? '儲存中…' : '確認開帳',
+          nextDisabled: busy || journal.wizardBlock !== null,
+          hint: busy || !journal.wizardBlock ? undefined : journal.restoring ? journal.wizardBlock : '日記帳需要處理，請見上方說明',
+        }}
       >
         <p className='text-sm text-neutral-mid'>確認以下資料無誤後即完成開帳設定，開帳基準日設定後將作為日後記帳的起點。</p>
       </StepPageHeader>
 
       <>
+        {journal.progress && journal.working && <StageProgress open title={WORKING_TITLES[journal.working]} progress={journal.progress} />}
+        {journalMessage && (
+          <div role='alert' className='flex flex-col gap-3 rounded-md border border-semantic-error bg-semantic-error/10 p-4 nav:flex-row nav:items-center'>
+            <TriangleAlert size={20} className='shrink-0 text-semantic-error' />
+            <div className='flex min-w-0 flex-col gap-1'>
+              <span className='text-sm font-bold text-semantic-error'>{journal.openingDateConflict ? '開帳基準日與已匯入的日記帳不一致' : journal.batch?.frozen ? '日記帳尚未全部匯入' : '日記帳尚未匯入'}</span>
+              <span className='text-[13px] leading-relaxed text-neutral-dark'>
+                {journalMessage}
+                {journal.batch?.frozen && !journal.wizardBlock && <span className='block'>再按一次「確認開帳」會接續未完成的部分，已寫入的不會重複。</span>}
+              </span>
+            </div>
+            <Button size='sm' className='shrink-0 nav:ml-auto' onClick={() => dispatch({ type: 'GO_TO_STEP', payload: { step: journal.openingDateConflict ? STEP.OPERATING : STEP.JOURNAL_IMPORT } })}>
+              回到「{journal.openingDateConflict ? '營運狀況' : '日記帳'}」
+            </Button>
+          </div>
+        )}
         {confirmError && (
           <div role='alert' className='flex flex-col gap-3 rounded-md border border-semantic-error bg-semantic-error/10 p-4 nav:flex-row nav:items-center'>
             <TriangleAlert size={20} className='shrink-0 text-semantic-error' />
@@ -273,6 +275,20 @@ export function Step5Confirm() {
             </dd>
           </dl>
         </SectionCard>
+
+        {journal.batch && journal.summary && !journal.wizardBlock && (
+          <SectionCard title='日記帳'>
+            <p className='text-sm leading-relaxed text-neutral-dark'>
+              {journal.batch.status === 'IMPORTED' ? (
+                <>「{journal.batch.fileName}」的傳票已寫入帳簿。</>
+              ) : (
+                <>
+                  「{journal.batch.fileName}」在開帳基準日之後共 <strong>{journal.importableCount.toLocaleString()} 張傳票</strong>，按下「確認開帳」後才會寫入帳簿；您選擇不匯入的不會寫入。資料量較大時需要數分鐘。
+                </>
+              )}
+            </p>
+          </SectionCard>
+        )}
 
         {hasReports && (
           <SectionCard title='期初試算表摘要'>

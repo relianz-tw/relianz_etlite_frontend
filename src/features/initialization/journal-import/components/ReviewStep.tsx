@@ -73,7 +73,7 @@ export function ReviewStep({ controller, onAddBankAccount, addBankAccountHint }:
       <>
         <div className='rounded-md bg-surface-cream p-4'>
           <p className='text-sm font-bold text-neutral-dark'>已有一部分傳票匯入帳簿</p>
-          <p className='mt-1.5 text-[13px] leading-relaxed text-neutral-mid'>還沒匯入的傳票如果重複，請在這裡決定，再到下一步按「確認匯入」接續。已經匯入的不會重複寫入，也不能再改。</p>
+          <p className='mt-1.5 text-[13px] leading-relaxed text-neutral-mid'>還沒匯入的傳票如果重複，請在這裡決定，再{controller.deferred ? '回到「確認」步驟按「確認開帳」' : '到下一步按「確認匯入」'}接續。已經匯入的不會重複寫入，也不能再改。</p>
         </div>
         <DuplicateList controller={controller} stepNumber={1} />
       </>

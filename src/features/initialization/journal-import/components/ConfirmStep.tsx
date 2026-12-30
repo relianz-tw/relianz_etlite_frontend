@@ -105,15 +105,15 @@ function VoucherTable({ controller }: { controller: JournalImportController }) {
 
 /** 步驟三：匯入前的日記帳預覽，確認前什麼都還沒寫入 */
 export function ConfirmStep({ controller }: { controller: JournalImportController }) {
-  const { summary, confirmFailed, importStatus } = controller;
+  const { summary, confirmFailed, importStatus, deferred, confirmLabel, batch } = controller;
   if (!summary) return null;
   const { period } = summary;
 
   return (
     <>
-      <SectionCard title='確認匯入後，系統將寫入以下資料'>
+      <SectionCard title={`${confirmLabel}後，系統將寫入以下資料`}>
         <p className='text-sm leading-relaxed text-neutral-dark'>
-          開帳基準日之後共 <strong>{period.importable.toLocaleString()} 張傳票</strong>。<strong>按下「確認匯入」前，資料尚未寫入</strong>，可先檢視。標示「不匯入」的傳票不會寫入；標示「覆寫原本那張」的，原交易與它的發票會作廢。
+          開帳基準日之後共 <strong>{period.importable.toLocaleString()} 張傳票</strong>。{batch?.status === 'IMPORTED' ? <strong>已寫入帳簿</strong> : <strong>按下「{confirmLabel}」前，資料尚未寫入</strong>}，可先檢視。標示「不匯入」的傳票不會寫入；標示「覆寫原本那張」的，原交易與它的發票會作廢。
         </p>
       </SectionCard>
 
@@ -121,13 +121,13 @@ export function ConfirmStep({ controller }: { controller: JournalImportControlle
         <VoucherTable controller={controller} />
       </SectionCard>
 
-      <div className='rounded-md bg-surface-cream p-4'>
+      {!deferred && <div className='rounded-md bg-surface-cream p-4'>
         <p className='text-sm font-bold text-neutral-dark'>資料量較大時，匯入需要數分鐘</p>
         <p className='mt-1 text-[13px] leading-relaxed text-neutral-mid'>匯入在背景執行，期間可離開此頁面，回來會接續顯示進度。</p>
         {confirmFailed && importStatus !== 'done' && (
-          <p className='mt-2 text-[13px] font-semibold text-semantic-warm-dark'>上一次匯入沒有全部完成。再按一次「確認匯入」會接續未完成的部分，已寫入的不會重複。</p>
+          <p className='mt-2 text-[13px] font-semibold text-semantic-warm-dark'>上一次匯入沒有全部完成。再按一次「{confirmLabel}」會接續未完成的部分，已寫入的不會重複。</p>
         )}
-      </div>
+      </div>}
     </>
   );
 }

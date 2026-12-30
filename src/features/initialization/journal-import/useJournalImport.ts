@@ -43,6 +43,7 @@ import {
 } from '@/api/journalImport';
 import { initialProgress, watchJob, type JobProgress } from '@/api/journalImportEvents';
 import { ApiError, getFriendlyErrorMessage } from '@/lib/errors';
+import { formatYyyymmddRoc } from '@/lib/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { defaultFieldGroups, detectedMapping, EMPTY_FIELD_SCHEMA, findMappingProblems, toDuplicateWording, type FieldMappingState, orderAmountStyles } from './checks';
 import type { JournalImportDraft } from './types';
@@ -71,6 +72,7 @@ const MAPPING_SAVE_DELAY_MS = 700;
 
 const CONFLICT_MESSAGE = '資料已在其他地方更新，已重新載入最新內容，請再操作一次。';
 
+const OPENING_DATE_CHANGED_MESSAGE = '開帳基準日已變更，請按「下一步：檢查結果」重新分析日記帳。先前補正的傳票、科目對應與重複傳票的處理都需要重新設定。';
 const BATCH_RESUMED_MESSAGE = '這家公司有一份還沒匯完的日記帳，已為您接回，剛才選的檔案沒有上傳。要改用新檔案，請重新選擇一次。';
 const BATCH_NOT_CLOSED_MESSAGE = '上一份日記帳已經匯完，但系統還沒結案，目前不能再上傳新的檔案，請聯絡客服協助。';
 
@@ -85,7 +87,20 @@ interface UseJournalImportOptions {
   saved: JournalImportDraft;
   /** 進度有變動就寫回，由呼叫端決定存在哪裡 */
   save: (patch: Partial<JournalImportDraft>) => void;
+  /**
+   * 開帳精靈專用，日記帳頁不傳。精靈在「確認開帳」前都還能改年度，所以這裡只準備好匯入內容，
+   * 傳票等到確認開帳才寫進帳簿。
+   */
+  wizard?: {
+    /** 目前選的開帳基準日（YYYY-MM-DD） */
+    openingDate: string;
+    /** 後端分析時只讀公司已存的開帳日，所以分析前先存一次 */
+    saveOpening: () => Promise<void>;
+  };
 }
+
+/** 已分析的批次用的是別的開帳基準日，要重新分析；已寫入一部分的不能重來，維持原樣 */
+const isOpeningDateStale = (batch: JournalBatch, openingDate?: string) => Boolean(openingDate) && batch.status === 'ANALYZED' && !batch.frozen && batch.openingDate !== openingDate;
 
 /** 後端用表頭名稱記對應，畫面用欄位 index；讀回與送出時在這裡互轉 */
 function toMappingState(mapping: JournalMapping | null | undefined, columns: JournalColumn[]): FieldMappingState {
@@ -112,7 +127,12 @@ function toMappingBody(state: FieldMappingState, { fields }: JournalFieldSchema,
  * 這裡只保留畫面互動狀態與後端回傳的摘要；合計與問題清單一律用後端的，前端不自行加總。
  * 所有會修改批次的操作都排進同一條佇列依序送出，避免自己打自己造成版本衝突。
  */
-export function useJournalImport({ saved, save }: UseJournalImportOptions) {
+export function useJournalImport({ saved, save, wizard }: UseJournalImportOptions) {
+  const openingDate = wizard?.openingDate;
+  const saveOpeningRef = useRef(wizard?.saveOpening);
+  saveOpeningRef.current = wizard?.saveOpening;
+  /** 真正寫入帳簿的那顆按鈕 */
+  const confirmLabel = wizard ? '確認開帳' : '確認匯入';
   const { stage, batchId: savedBatchId } = saved;
   const [batch, setBatchState] = useState<JournalBatch | null>(null);
   const batchRef = useRef<JournalBatch | null>(null);
@@ -281,6 +301,11 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
         }
         const latest = batchRef.current;
         if (latest && latest.status !== 'ANALYZED' && latest.status !== 'IMPORTED' && stage !== 'upload') save({ stage: 'upload' });
+        // 分析完才回頭改開帳年度：舊結果不能沿用，退回第一步重新分析
+        if (latest && stage !== 'upload' && isOpeningDateStale(latest, openingDate)) {
+          save({ stage: 'upload' });
+          setError(OPENING_DATE_CHANGED_MESSAGE);
+        }
       } catch (e) {
         if (e instanceof ApiError && e.errorCode === JOURNAL_NOT_FOUND_CODE) {
           setBatch(null);
@@ -355,7 +380,8 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
     [resetLocal, runJob, save, setBatch, supersedeCurrent],
   );
 
-  const removeFile = useCallback(async () => {
+  /** 刪除目前的檔案；失敗時顯示原因並回傳 false */
+  const removeFile = useCallback(async (): Promise<boolean> => {
     setError('');
     const current = batchRef.current;
     if (current && current.status !== 'IMPORTED') {
@@ -363,11 +389,12 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
         await mutate((id, version) => supersedeBatch(id, version));
       } catch (e) {
         setError(toMessage(e));
-        return;
+        return false;
       }
     }
     resetLocal();
     save({ batchId: null, stage: 'upload' });
+    return true;
   }, [mutate, resetLocal, save]);
 
   // ─── 欄位對應 ───────────────────────────────────────────────
@@ -412,13 +439,26 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
 
   /**
    * 「下一步：檢查結果」：每次啟動分析前一定先送欄位對應（使用者沒改、只用系統辨識結果時，後端也還沒存過）；
-   * 已分析過且沒改對應就直接前進。回傳是否成功
+   * 已分析過且沒改對應、開帳基準日也沒變就直接前進。回傳是否成功
    */
+  const analyzing = useRef(false);
   const analyze = useCallback(async (): Promise<boolean> => {
+    // 存開帳日與欄位對應時畫面還沒進入處理中，避免連按送兩次
+    if (analyzing.current) return false;
+    analyzing.current = true;
     setError('');
     window.clearTimeout(mappingTimer.current);
     try {
-      if (batchRef.current?.status !== 'ANALYZED' || mappingDirty.current) {
+      const before = batchRef.current;
+      if (saveOpeningRef.current && before && before.status !== 'IMPORTED' && !before.frozen) {
+        try {
+          await saveOpeningRef.current();
+        } catch (e) {
+          setError(`開帳基準日儲存失敗，尚未開始分析。${getFriendlyErrorMessage(e, '請稍後再試')}`);
+          return false;
+        }
+      }
+      if (before?.status !== 'ANALYZED' || mappingDirty.current || isOpeningDateStale(before, openingDate)) {
         await persistMapping(true);
         const current = batchRef.current;
         if (!current) return false;
@@ -432,8 +472,10 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
     } catch (e) {
       setError(toMessage(e));
       return false;
+    } finally {
+      analyzing.current = false;
     }
-  }, [persistMapping, refreshSummary, runJob]);
+  }, [openingDate, persistMapping, refreshSummary, runJob]);
 
   // ─── 傳票補正 ───────────────────────────────────────────────
 
@@ -614,7 +656,7 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
       // 任務結束但批次沒變成已匯入時也要講，不能按了沒反應
       const imported = batchRef.current?.status === 'IMPORTED';
       setConfirmFailed(!imported);
-      if (!imported) setError('匯入沒有全部完成，請再按一次「確認匯入」接續未完成的部分。');
+      if (!imported) setError(`匯入沒有全部完成，請再按一次「${confirmLabel}」接續未完成的部分。`);
       return imported;
     } catch (e) {
       setError(toMessage(e));
@@ -633,7 +675,7 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
       setConfirmFailed(true);
       return false;
     }
-  }, [confirmFailed, releaseStaleOverwrites, reloadBatch, runJob, save]);
+  }, [confirmFailed, confirmLabel, releaseStaleOverwrites, reloadBatch, runJob, save]);
 
   const importStatus: AsyncStatus = batch?.status === 'IMPORTED' ? 'done' : working === 'confirm' || working === 'retry' ? 'busy' : confirmFailed ? 'error' : 'idle';
   const parseStatus: AsyncStatus = working === 'upload' || working === 'detect' ? 'busy' : batch ? 'done' : 'idle';
@@ -644,7 +686,31 @@ export function useJournalImport({ saved, save }: UseJournalImportOptions) {
   const issues = useIssueVouchers(batch && summary && batch.status === 'ANALYZED' ? batch.batchId : null, listStamp);
   const importableCount = summary?.period.importable ?? 0;
 
+  /** 傳票已依別的開帳基準日寫入帳簿（含只寫入一部分）：已寫入的不會跟著改，換基準日會讓帳簿重複或缺少傳票 */
+  const openingDateConflict = Boolean(wizard && batch && (batch.status === 'IMPORTED' || batch.frozen) && batch.openingDate !== wizard.openingDate);
+
+  /** 傳票要等確認開帳才寫入；能不能確認、不能的原因（日記帳頁用不到） */
+  const wizardBlock = ((): string | null => {
+    if (!wizard || !savedBatchId) return null;
+    if (restoring || (batch?.status === 'ANALYZED' && !issues.loaded && !issues.error)) return '讀取日記帳的處理進度中，請稍候。';
+    if (!batch) return '讀不到日記帳的處理進度，請重新整理頁面再試。';
+    if (openingDateConflict) {
+      return `日記帳已依開帳基準日民國 ${formatYyyymmddRoc(batch.openingDate)} 寫入帳簿，無法再變更。請回到「營運狀況」改回原本的年度。`;
+    }
+    if (batch.status === 'IMPORTED') return null;
+    const settled = !issues.error && issues.loaded && issues.duplicateCount === 0 && (batch.frozen || (issues.toFix.length === 0 && (summary?.subjects.unmapped ?? 0) === 0));
+    if (batch.status === 'ANALYZED' && stage === 'confirm' && settled && !isOpeningDateStale(batch, wizard.openingDate)) return null;
+    return '日記帳尚未處理完成，請回到「日記帳」完成檢查；不需要匯入時，請在該步驟按「跳過此步驟」。';
+  })();
+
   return {
+    /** 傳票留到確認開帳才寫入 */
+    deferred: Boolean(wizard),
+    confirmLabel,
+    /** 第三步的名稱：精靈只是預覽，日記帳頁是真的匯入 */
+    confirmStageLabel: wizard ? '匯入預覽' : '確認匯入',
+    wizardBlock,
+    openingDateConflict,
     stage,
     setStage,
     restoring,

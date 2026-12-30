@@ -4,7 +4,8 @@ import ImportDropSection, { checkUploadFile } from '@/components/ImportDropSecti
 import Button from '@/components/ui/Button';
 import ConfirmDialog from '@/components/ui/ConfirmDialog';
 import SectionCard from '@/components/ui/SectionCard';
-import { FileCheck2, Trash2, Upload } from 'lucide-react';
+import { formatYyyymmddRoc } from '@/lib/utils';
+import { CalendarDays, FileCheck2, Trash2, Upload } from 'lucide-react';
 import { useRef, useState, type ChangeEvent } from 'react';
 import type { JournalImportController } from '../useJournalImport';
 import { FieldMappingCard } from './FieldMappingCard';
@@ -75,7 +76,7 @@ function UploadedFile({ controller, onSelect, onDelete }: { controller: JournalI
 }
 
 /** 步驟一：上傳檔案、看辨識結果；系統看不懂的欄位在這裡請使用者指定用途 */
-export function UploadStep({ controller }: { controller: JournalImportController }) {
+export function UploadStep({ controller, openingDate }: { controller: JournalImportController; openingDate?: string }) {
   const { batch, parseStatus, uploadFile, resumedBatchId, removeFile } = controller;
   // 已經有批次時再選檔：換檔會讓舊檔的欄位對應、補資料、科目選擇全部作廢，先請使用者確認
   const [pendingFile, setPendingFile] = useState<File | null>(null);
@@ -84,6 +85,18 @@ export function UploadStep({ controller }: { controller: JournalImportController
   return (
     <>
       <SectionCard title={batch ? '日記帳檔案' : '上傳日記帳檔案'}>
+        {openingDate !== undefined && (
+          <p className='flex items-start gap-2 text-[13px] leading-relaxed text-neutral-mid'>
+            <CalendarDays size={16} aria-hidden='true' className='mt-[3px] shrink-0 text-brand-blue' />
+            {openingDate ? (
+              <span>
+                目前開帳基準日：<strong className='text-neutral-dark'>民國 {formatYyyymmddRoc(openingDate)}</strong>。僅匯入當日及之後的傳票。
+              </span>
+            ) : (
+              <span>尚未設定開帳基準日，請先完成開帳設定。</span>
+            )}
+          </p>
+        )}
         {batch ? (
           <UploadedFile controller={controller} onSelect={setPendingFile} onDelete={() => setConfirmingDelete(true)} />
         ) : (

@@ -1,11 +1,13 @@
 'use client';
 
+import { getBasicSetting } from '@/api/basicSettings';
 import Button, { buttonClassName } from '@/components/ui/Button';
 import SectionCard from '@/components/ui/SectionCard';
 import { ImportStageContent, StageIndicator, useImportNavigation } from '@/features/initialization/journal-import/JournalImportFlow';
 import { EMPTY_JOURNAL_IMPORT_DRAFT, type JournalImportDraft } from '@/features/initialization/journal-import/types';
 import { useJournalImport } from '@/features/initialization/journal-import/useJournalImport';
 import BankAccountCreateDialog from '@/features/settings/components/BankAccountCreateDialog';
+import { normalizeDateToIso } from '@/lib/utils';
 import { ChevronLeft, ChevronRight, CircleCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -47,6 +49,19 @@ function ImportFlow({ saved, save }: { saved: JournalImportDraft; save: (patch: 
   const controller = useJournalImport({ saved, save });
   const { batch, importResult } = controller;
   const [addingBankAccount, setAddingBankAccount] = useState(false);
+  const [openingDate, setOpeningDate] = useState<string>();
+  useEffect(() => {
+    let cancelled = false;
+    // 只用來顯示，讀不到就不顯示，不擋匯入
+    getBasicSetting()
+      .then(({ openingDate: value }) => {
+        if (!cancelled) setOpeningDate(value ? normalizeDateToIso(value) : '');
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const { stageIndex, current, nav } = useImportNavigation(controller, {
     onExit: () => router.push(JOURNAL_PATH),
     onDone: () => window.scrollTo({ top: 0 }),
@@ -96,6 +111,7 @@ function ImportFlow({ saved, save }: { saved: JournalImportDraft; save: (patch: 
 
       <ImportStageContent
         controller={controller}
+        openingDate={openingDate}
         onAddBankAccount={() => setAddingBankAccount(true)}
         addBankAccountHint='新增後，就能在銀行存款底下選到這個帳戶。'
       />

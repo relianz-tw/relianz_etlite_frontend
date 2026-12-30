@@ -20,7 +20,7 @@ const STAGES: { id: ImportStage; label: string; title: string; description: stri
     id: 'review',
     label: '檢查結果',
     title: '檢查匯入結果',
-    description: '以下僅列出需要您處理的項目，其餘不需逐筆檢查。這裡的選擇在確認匯入前都不會寫入帳簿。',
+    description: '以下僅列出需要您處理的項目，其餘不需逐筆檢查。這裡的選擇在確認前都不會寫入帳簿。',
   },
   {
     id: 'confirm',
@@ -30,8 +30,11 @@ const STAGES: { id: ImportStage; label: string; title: string; description: stri
   },
 ];
 
+/** 開帳精靈的第三步只預覽，等確認開帳才寫入 */
+const DEFERRED_CONFIRM = { label: '匯入預覽', title: '預覽匯入內容', description: '以下為系統分類後的結果，可展開檢視明細。傳票會在下一個步驟「確認開帳」後才寫入帳簿。' };
+
 /** 子步驟指示：只顯示目前在三步中的哪一步，不提供點選跳轉（每步都依賴上一步的結果） */
-export function StageIndicator({ current }: { current: number }) {
+export function StageIndicator({ current, deferred = false }: { current: number; deferred?: boolean }) {
   return (
     <ol className='flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-surface-off-white px-4 py-3 text-[13px]'>
       {STAGES.map((stage, index) => {
@@ -51,7 +54,7 @@ export function StageIndicator({ current }: { current: number }) {
               >
                 {done ? <Check size={12} /> : index + 1}
               </span>
-              {stage.label}
+              {deferred && stage.id === 'confirm' ? DEFERRED_CONFIRM.label : stage.label}
             </span>
             {index < STAGES.length - 1 && <span aria-hidden='true' className='h-px w-8 bg-neutral-blue-gray/40' />}
           </li>
@@ -86,6 +89,7 @@ export function useImportNavigation(controller: JournalImportController, { onExi
   const goNext = () => {
     if (stage === 'upload') void analyze().then(ok => ok && setStage('review'));
     else if (stage === 'review') setStage('confirm');
+    else if (controller.deferred) onDone();
     else void confirmImport().then(ok => ok && onDone());
   };
 
@@ -115,13 +119,13 @@ export function useImportNavigation(controller: JournalImportController, { onExi
 
   return {
     stageIndex,
-    current: STAGES[stageIndex],
+    current: controller.deferred && stage === 'confirm' ? { ...STAGES[stageIndex], ...DEFERRED_CONFIRM } : STAGES[stageIndex],
     busy,
     nav: {
       // 已寫入一部分就不能換檔或改欄位對應，不給回第一步
       onPrev: busy || (frozen && stage === 'review') ? undefined : goPrev,
       onNext: goNext,
-      nextLabel: stage === 'confirm' ? (importStatus === 'busy' ? '匯入中…' : '確認匯入') : stage === 'upload' ? '下一步：檢查結果' : '下一步：確認匯入',
+      nextLabel: stage === 'upload' ? '下一步：檢查結果' : stage === 'review' ? `下一步：${controller.confirmStageLabel}` : controller.deferred ? '下一頁' : importStatus === 'busy' ? '匯入中…' : '確認匯入',
       nextDisabled: Boolean(hint) || busy,
       hint,
     },
@@ -132,10 +136,12 @@ interface ImportStageContentProps {
   controller: JournalImportController;
   onAddBankAccount: () => void;
   addBankAccountHint: string;
+  /** 目前的開帳基準日（YYYY-MM-DD）；空字串表示還沒設定，undefined 表示讀不到、不顯示 */
+  openingDate?: string;
 }
 
 /** 目前這一步的內容，含錯誤訊息與處理進度 */
-export function ImportStageContent({ controller, onAddBankAccount, addBankAccountHint }: ImportStageContentProps) {
+export function ImportStageContent({ controller, onAddBankAccount, addBankAccountHint, openingDate }: ImportStageContentProps) {
   const { stage, summary, error, working, progress } = controller;
 
   // 按鈕在頁面底部、錯誤框在上方，出錯時捲過去讓使用者看得到
@@ -153,7 +159,7 @@ export function ImportStageContent({ controller, onAddBankAccount, addBankAccoun
         </div>
       )}
       {progress && working && <StageProgress open title={WORKING_TITLES[working]} progress={progress} />}
-      {stage === 'upload' && <UploadStep controller={controller} />}
+      {stage === 'upload' && <UploadStep controller={controller} openingDate={openingDate} />}
       {stage === 'review' && summary && <ReviewStep controller={controller} onAddBankAccount={onAddBankAccount} addBankAccountHint={addBankAccountHint} />}
       {stage === 'confirm' && summary && <ConfirmStep controller={controller} />}
     </>

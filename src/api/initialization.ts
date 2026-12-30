@@ -1,7 +1,7 @@
 /**
  * 開帳精靈（/initialization）API。
  * terms/agree、company、complete 三支已上線，一律以 companyUuid 識別公司（= ac_uuid）；
- * openbook 兩支後端尚未提供（實測 404），仍沿用 userUuid 的舊簽名，待後端開通後再對齊。
+ * 期初餘額沒有獨立的 API：資產負債表各科目由 /ael/peit/cit/confirm 一併寫入（見 src/api/peit.ts）。
  *
  * 結算申報書文件辨識已改接 /ael/peit/cit/identify（見 src/api/peit.ts），不在此檔。
  */
@@ -37,27 +37,6 @@ export function saveInitializationCompany(data: InitializationCompanyRequest): P
     method: 'POST',
     body: JSON.stringify({ ...data, companyUuid: COMPANY_UUID }),
   });
-}
-
-export interface OpeningBalanceRequest {
-  userUuid: string;
-  baseDate: string;
-  assets: Record<string, number>;
-  liabilities: Record<string, number>;
-  equity: Record<string, number>;
-}
-
-/** 儲存期初餘額（由步驟 4 資產負債表欄位轉出，見 reports/balanceSheetMapping.ts） */
-export function saveOpeningBalance(data: OpeningBalanceRequest): Promise<unknown> {
-  return apiFetch('/ael/initialization/openbook', {
-    method: 'POST',
-    body: JSON.stringify(data),
-  });
-}
-
-/** 回填既有期初餘額（cashflow 的 /startUp 缺這支，導致期初資料無法檢視/修改，此處補上） */
-export function getInitializationOpeningBalance(userUuid: string): Promise<OpeningBalanceRequest | null> {
-  return apiFetch(`/ael/initialization/openbook?userUuid=${encodeURIComponent(userUuid)}`);
 }
 
 /**

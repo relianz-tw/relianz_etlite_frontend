@@ -182,6 +182,8 @@ export interface BasicSettingDto {
   nhiInsuranceCode: string;
   customerNumber: number;
   disasterRateId: number | null;
+  /** 開帳基準日（民國 YYYMMDD，如 1140101）；還沒開帳為 null */
+  openingDate?: string | null;
   createTime: string;
   updateTime: string;
 }
