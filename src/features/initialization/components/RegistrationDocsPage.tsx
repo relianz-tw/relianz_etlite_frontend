@@ -99,7 +99,7 @@ export function RegistrationDocsPage() {
     <>
       <StepPageHeader kicker='登記資料' title='上傳登記文件' badges={['客戶提供']} nav={nav}>
         <p className='text-sm text-neutral-mid'>
-          請上傳下列最新登記文件，供事務所核對公司（行號）資料。檔案格式 PDF 或圖片，{MAX_SIZE_MB}MB 以內。
+          請上傳下列最新登記文件，供事務所核對公司（行號）資料。檔案格式 PDF（{MAX_SIZE_MB}MB 以內）或圖片，圖片會自動壓縮。
           其中登記事項表、商業抄本與統一發票購票證上傳後會自動辨識並帶入欄位，董監事（合夥人）名單與稅籍編號會帶入後面的頁面。
         </p>
         {!nameKind && (
@@ -249,7 +249,9 @@ function DocRow({ title, hint, required, fileName, recognizing, onPick, onClear,
           disabled={recognizing}
           onChange={e => {
             const file = e.target.files?.[0];
-            if (file && file.size <= MAX_SIZE_MB * 1024 * 1024) onPick(file);
+            // 圖片送出前會壓縮，大小留到壓縮後再檢查；瀏覽器對 HEIC 常給空的 type，所以只認 PDF
+            const isPdf = !!file && (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf'));
+            if (file && (!isPdf || file.size <= MAX_SIZE_MB * 1024 * 1024)) onPick(file);
             e.target.value = '';
           }}
         />

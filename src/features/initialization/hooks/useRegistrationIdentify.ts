@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react';
 import { getIdentifyErrorMessage, identifyCit } from '@/api/peit';
-import { toJpegFile } from '@/lib/imageToJpeg';
+import { compressToJpegFile } from '@/lib/imageToJpeg';
 import { normalizeDateToIso } from '@/lib/utils';
 import { useInitialization } from '../state/InitializationContext';
 import type { InitializationState, Partner } from '../state/initializationReducer';
@@ -90,8 +90,8 @@ export function useRegistrationIdentify(): RegistrationIdentify {
     setDocState(docCode, { status: 'recognizing', message: '' });
     setConflicts(prev => ({ ...prev, [docCode]: [] }));
     try {
-      // PNG、HEIC 先轉成 JPG 再送。上傳當下已擋過大小，這裡再測一次轉檔後的實際檔案（轉檔可能變大）
-      const file = isImage ? await toJpegFile(originalFile) : originalFile;
+      // 圖片先壓縮成 JPG 再送；選檔時圖片不擋大小，以壓縮後的實際檔案為準
+      const file = isImage ? await compressToJpegFile(originalFile) : originalFile;
       if (file.size > IDENTIFY_MAX_SIZE_MB * 1024 * 1024) {
         setDocState(docCode, { status: 'notice', message: `檔案超過 ${IDENTIFY_MAX_SIZE_MB}MB 無法辨識，檔案已保留，請於後面的頁面手動填寫` });
         return;
