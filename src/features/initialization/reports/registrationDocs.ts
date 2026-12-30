@@ -86,6 +86,13 @@ export function classifyEntity(companyName: string): EntityKind | null {
   return name.includes('有限公司') ? 'company' : 'business';
 }
 
+/** 是不是有限公司：先看公司名稱，名稱判斷不出來才看使用者選的組織型態；都還不知道時回 false */
+export function isLimitedCompany(companyName: string, orgType: OrgType): boolean {
+  const kind = classifyEntity(companyName);
+  if (kind === null) return orgType === 'limited';
+  return kind === 'company' && !companyName.includes('股份有限公司');
+}
+
 /**
  * 開帳精靈上傳頁要列哪幾份。還判斷不出是公司還是商號（跳過付款資料、舊草稿）就列全部，不擋使用者。
  * 已經上傳過檔案的文件一律保留在清單裡：使用者改了公司名稱讓分類翻面時，

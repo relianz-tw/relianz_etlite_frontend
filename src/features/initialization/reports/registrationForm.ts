@@ -152,6 +152,10 @@ export interface IdentifiableDocSpec {
   /** 與付款資料比對公司是否同一間時，這份文件上的統編與名稱欄位碼 */
   identity: { taxId: string; companyName: string };
   summaryGroups: { title: string; keys: string[] }[];
+  /** 只有股份有限公司才有的欄位，有限公司不顯示（見 summaryGroupsFor） */
+  shareOnlyKeys?: string[];
+  /** 要換掉 metadata 名稱的欄位標籤 */
+  labels?: Record<string, string>;
   /** 沒填就擋住登記文件頁「下一頁」的欄位 */
   requiredKeys: string[];
   /** 文件欄位 ← 付款資料：欄位空白時先帶入 */
@@ -171,6 +175,8 @@ const COMPANY_REGISTRATION_SPEC: IdentifiableDocSpec = {
   toCompany: REGISTRATION_TO_COMPANY,
   identity: { taxId: 'HDR_TAX_ID', companyName: 'NAME_ZH' },
   summaryGroups: REGISTRATION_SUMMARY_GROUPS,
+  shareOnlyKeys: ['AUTHORIZED_CAPITAL', 'PAR_VALUE', 'TOTAL_SHARES'],
+  labels: { AUTHORIZED_CAPITAL: '登記資本額（元）' },
   requiredKeys: ['HDR_TAX_ID', 'NAME_ZH', 'REPRESENTATIVE', 'ADDR'],
   fromPayment: { HDR_TAX_ID: 'taxId', NAME_ZH: 'companyName', REPRESENTATIVE: 'representative', ADDR: 'address' },
   rowSection: {
@@ -255,6 +261,21 @@ export const IDENTIFIABLE_DOCS: Record<string, IdentifiableDocSpec> = {
 
 export function getIdentifiableDoc(docCode: string): IdentifiableDocSpec | undefined {
   return IDENTIFIABLE_DOCS[docCode];
+}
+
+/** 摘要卡要顯示的欄位；有限公司去掉股份有限公司才有的 */
+export function summaryGroupsFor(spec: IdentifiableDocSpec, isLimited: boolean): IdentifiableDocSpec['summaryGroups'] {
+  if (!isLimited || !spec.shareOnlyKeys) return spec.summaryGroups;
+  return spec.summaryGroups.map(group => ({ ...group, keys: group.keys.filter(key => !spec.shareOnlyKeys?.includes(key)) }));
+}
+
+/**
+ * 有限公司的登記表只印一格「資本總額」，後端辨識成 AUTHORIZED_CAPITAL、不會有 PAID_IN_CAPITAL。
+ * 畫面上有限公司只留實收資本額，所以把值補過去，否則辨識完會是空白。
+ */
+export function withLimitedCapital(values: Record<string, string | number>): Record<string, string | number> {
+  if (values.PAID_IN_CAPITAL || !values.AUTHORIZED_CAPITAL) return values;
+  return { ...values, PAID_IN_CAPITAL: values.AUTHORIZED_CAPITAL };
 }
 
 /** 必填但還空白的欄位碼 */

@@ -34,6 +34,8 @@ export {
   pickRowsByKeys,
   registrationApprovedDate,
   representativeRow,
+  summaryGroupsFor,
+  withLimitedCapital,
   withoutSharedFields,
 } from './registrationForm';
 export type { DocRowSection, IdentifiableDocSpec } from './registrationForm';

@@ -17,10 +17,13 @@ import {
   getCurrentOpenYear,
   pickRowsByKeys,
   resolveToday,
+  summaryGroupsFor,
   toRocYear,
+  withLimitedCapital,
   withoutSharedFields,
   type IdentifiableDocSpec,
 } from '../reports';
+import { isLimitedCompany } from '../reports/registrationDocs';
 import { toRowValues, toValueMap } from '../reports/identifiedValues';
 import { loadFormMetadata } from './useFormMetadata';
 
@@ -113,20 +116,22 @@ export function useRegistrationIdentify(): RegistrationIdentify {
         return;
       }
 
-      const values = toValueMap(form.fields);
+      const latest = stateRef.current;
+      const isLimited = isLimitedCompany(latest.payment.companyName, latest.orgType);
+      const identified = toValueMap(form.fields);
+      const values = isLimited && spec.formCode === COMPANY_REGISTRATION_KEY ? withLimitedCapital(identified) : identified;
       // 一份文件的各組明細列混在同一個扁平陣列裡，只留這份文件用得到的那一組（見 pickRowsByKeys）
       const rows = spec.rowSection ? pickRowsByKeys(toRowValues(form.rows), spec.rowSection.matchKeys) : [];
 
-      const latest = stateRef.current;
       const fieldMap = metadata ? buildReportPage(metadata).fieldMap : {};
       const previous = latest.reports[spec.formCode]?.fields ?? {};
-      const differs = spec.summaryGroups
+      const differs = summaryGroupsFor(spec, isLimited)
         .flatMap(group => group.keys)
         .flatMap(key => {
           const before = squash(previous[key]?.value);
           const after = squash(values[key]);
           if (!before || !after || before === after) return [];
-          return [`${fieldMap[key]?.label ?? key}：這份文件「${values[key]}」／原本「${previous[key]?.value}」`];
+          return [`${spec.labels?.[key] ?? fieldMap[key]?.label ?? key}：這份文件「${values[key]}」／原本「${previous[key]?.value}」`];
         });
       setConflicts(prev => ({ ...prev, [docCode]: differs }));
 

@@ -3,7 +3,8 @@
 import { CircleCheck, FileText, Loader2, TriangleAlert } from 'lucide-react';
 import SectionCard from '@/components/ui/SectionCard';
 import { useFormMetadata } from '../hooks/useFormMetadata';
-import { missingRequiredKeys, type DocRowSection, type IdentifiableDocSpec } from '../reports';
+import { missingRequiredKeys, summaryGroupsFor, type DocRowSection, type IdentifiableDocSpec } from '../reports';
+import { isLimitedCompany } from '../reports/registrationDocs';
 import { syncDocValues } from '../hooks/useRegistrationIdentify';
 import { useInitialization } from '../state/InitializationContext';
 import { ReportFieldRow } from './ReportFieldRow';
@@ -51,10 +52,13 @@ export function RegistrationSummaryCard({ spec, uploaded }: { spec: Identifiable
   }
 
   const fields = report?.fields ?? {};
-  const groups = spec.summaryGroups
+  const groups = summaryGroupsFor(spec, isLimitedCompany(state.payment.companyName, state.orgType))
     .map(group => ({
       title: group.title,
-      fields: group.keys.map(key => page.fieldMap[key]).filter(Boolean),
+      fields: group.keys
+        .map(key => page.fieldMap[key])
+        .filter(Boolean)
+        .map(field => ({ ...field, label: spec.labels?.[field.key] ?? field.label })),
     }))
     .filter(group => group.fields.length > 0);
 
