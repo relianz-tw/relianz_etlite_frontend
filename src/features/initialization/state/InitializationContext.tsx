@@ -491,7 +491,7 @@ export function InitializationProvider({ children }: { children: React.ReactNode
     history.forward();
   };
 
-  // 只清這個分頁的暫存；雲端草稿與原件在開帳完成（complete）時由後端自動刪除、封存，前端不處理
+  // 只清這個分頁的暫存；雲端草稿與原件在開帳完成（complete）時由後端自動刪除、封存（登記文件會保留），前端不處理
   // （唯一的例外是下面的 resetFlow，開發測試入口要主動把草稿砍掉重來）
   function clearSession() {
     sessionStorage.removeItem(SESSION_KEY);

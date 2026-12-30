@@ -197,8 +197,10 @@ export interface InitializationState {
   // 步驟 3 封面頁補充欄位 + 步驟 4 報表核對資料，key 為 ReportKey（營所稅各表預先建立，401／403 期別頁用到時才建立）
   reports: Record<ReportKey, ReportData>;
 
-  /** 登記文件上傳（key 為文件類型代碼，值為檔名）。TODO：後端上傳 API 上線後改存檔案識別碼 */
+  /** 登記文件上傳（key 為文件類型代碼，值為檔名） */
   registrationFiles: Record<string, string>;
+  /** 登記文件存在後端的 fileId（key 同上）；還在上傳、上傳失敗或改版前的草稿沒有 */
+  registrationFileIds: Record<string, string>;
   /** 負責人及合夥人資料（獨資／合夥才使用） */
   partners: Partner[];
 
@@ -272,6 +274,7 @@ export const initialState: InitializationState = {
   reports: buildInitialReportsState(),
 
   registrationFiles: {},
+  registrationFileIds: {},
   partners: [],
   receivingAccountUuid: '',
 
@@ -338,6 +341,7 @@ export type InitializationAction =
 
   // 登記文件上傳頁、負責人頁
   | { type: 'SET_REGISTRATION_FILE'; payload: { docType: string; fileName: string | null } }
+  | { type: 'SET_REGISTRATION_FILE_ID'; payload: { docType: string; fileId: string } }
   /** 整份文件的欄位與列全部清掉（如移除登記事項表檔案時一併丟棄它的辨識結果） */
   | { type: 'CLEAR_REPORT'; payload: { reportId: ReportKey } }
   | { type: 'SET_PARTNERS'; payload: Partner[] }
@@ -681,8 +685,17 @@ export function initializationReducer(state: InitializationState, action: Initia
 
     case 'SET_REGISTRATION_FILE': {
       const { [action.payload.docType]: _removed, ...rest } = state.registrationFiles;
-      return { ...state, registrationFiles: action.payload.fileName ? { ...rest, [action.payload.docType]: action.payload.fileName } : rest };
+      // 換檔或刪除後，舊的 fileId 就不是這份檔案了
+      const { [action.payload.docType]: _removedId, ...registrationFileIds } = state.registrationFileIds;
+      return {
+        ...state,
+        registrationFiles: action.payload.fileName ? { ...rest, [action.payload.docType]: action.payload.fileName } : rest,
+        registrationFileIds,
+      };
     }
+
+    case 'SET_REGISTRATION_FILE_ID':
+      return { ...state, registrationFileIds: { ...state.registrationFileIds, [action.payload.docType]: action.payload.fileId } };
 
     case 'CLEAR_REPORT': {
       // 已經同步到其他文件（共用的公司識別欄位）或 state.company 的值不回收，使用者可能已經改過

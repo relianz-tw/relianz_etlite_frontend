@@ -1,28 +1,35 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
+import { getFriendlyErrorMessage } from '@/lib/errors';
 import { useInitialization } from '../state/InitializationContext';
+import { useRegistrationFiles } from '../hooks/useRegistrationFiles';
 import { syncDocValues, useRegistrationIdentify } from '../hooks/useRegistrationIdentify';
 import { PARTNERSHIP_AGREEMENT_CODE, classifyEntity, inferOrgType, registrationDocsFor } from '../reports/registrationDocs';
 import { IDENTIFY_MAX_SIZE_MB, ORG_TYPE_LABEL, getIdentifiableDoc, missingRequiredKeys } from '../reports';
+import { CombinedDocsUpload } from './CombinedDocsUpload';
 import { MismatchAlert } from './MismatchAlert';
 import { RegistrationSummaryCard } from './RegistrationSummaryCard';
+import { FilePreviewModal } from './UploadedFilePreview';
 import { StepPageHeader } from '@/components/initialization/StepPageHeader';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import SectionCard from '@/components/ui/SectionCard';
 import SegmentedControl from '@/components/ui/SegmentedControl';
-import { CircleCheck, FileText, Loader2, Trash2, TriangleAlert, Upload } from 'lucide-react';
+import { CircleCheck, Eye, FileText, Loader2, Trash2, TriangleAlert, Upload } from 'lucide-react';
 
 /** 與辨識 API 的上限一致（IDENTIFY_MAX_SIZE_MB），登記事項表才不會傳得進來卻辨識不了 */
 const MAX_SIZE_MB = IDENTIFY_MAX_SIZE_MB;
 
 const KIND_LABEL = { company: '公司', business: '商號' } as const;
 
-/** 登記文件上傳頁（付款資料的下一步）：每項可上傳 PDF 或圖片。TODO：後端上傳 API 上線後改為實際上傳，目前只記錄檔名 */
+/** 登記文件上傳頁（付款資料的下一步）：每項可上傳 PDF 或圖片，也可以一次上傳合併檔再拆開 */
 export function RegistrationDocsPage() {
   const { state, dispatch } = useInitialization();
   const identify = useRegistrationIdentify();
+  const files = useRegistrationFiles();
+  const [preview, setPreview] = useState<File | null>(null);
   // 公司或商號由付款資料的公司名稱判斷；判斷不出來（沒有名稱）就讓使用者自己選公司型態
   const nameKind = classifyEntity(state.payment.companyName);
   const chosenKind = !state.orgType ? null : state.orgType === 'share' || state.orgType === 'limited' ? 'company' : 'business';
@@ -95,6 +102,21 @@ export function RegistrationDocsPage() {
   const inferFromFiles = (hasPartnershipAgreement: boolean) =>
     dispatch({ type: 'INFER_ORG_TYPE', payload: inferOrgType(state.payment.companyName, hasPartnershipAgreement) });
 
+  const handlePick = (docCode: string, file: File) => {
+    files.attach(docCode, file);
+    // 不是可辨識的文件時 run 會直接略過
+    identify.run(docCode, file);
+    if (docCode === PARTNERSHIP_AGREEMENT_CODE) inferFromFiles(true);
+  };
+
+  const handlePreview = async (docCode: string) => {
+    try {
+      setPreview(await files.open(docCode));
+    } catch (error) {
+      toast.error(getFriendlyErrorMessage(error, '檔案讀取失敗，請稍後再試'));
+    }
+  };
+
   return (
     <>
       <StepPageHeader kicker='登記資料' title='上傳登記文件' badges={['客戶提供']} nav={nav}>
@@ -132,6 +154,7 @@ export function RegistrationDocsPage() {
         )}
         {showMarks && <p className='text-[13px] font-medium text-neutral-dark'>{countText}</p>}
       </StepPageHeader>
+      <CombinedDocsUpload docs={docs} uploaded={state.registrationFiles} disabled={recognizingAny} onSplit={handlePick} />
       <SectionCard>
         <div className='flex flex-col divide-y divide-neutral-blue-gray/30'>
           {docs.map(doc => {
@@ -148,13 +171,11 @@ export function RegistrationDocsPage() {
                 required={showMarks ? !doc.optional : undefined}
                 fileName={state.registrationFiles[doc.code]}
                 recognizing={recognizing}
-                onPick={file => {
-                  dispatch({ type: 'SET_REGISTRATION_FILE', payload: { docType: doc.code, fileName: file.name } });
-                  if (spec) identify.run(doc.code, file);
-                  if (doc.code === PARTNERSHIP_AGREEMENT_CODE) inferFromFiles(true);
-                }}
+                saveError={files.errorOf(doc.code)}
+                onPreview={files.canPreview(doc.code) ? () => handlePreview(doc.code) : undefined}
+                onPick={file => handlePick(doc.code, file)}
                 onClear={() => {
-                  dispatch({ type: 'SET_REGISTRATION_FILE', payload: { docType: doc.code, fileName: null } });
+                  files.remove(doc.code);
                   // 連同辨識結果一併丟棄，卡片才不會留著一份沒有來源的資料；已帶到後面頁面的值不回收
                   if (spec) {
                     dispatch({ type: 'CLEAR_REPORT', payload: { reportId: spec.formCode } });
@@ -187,6 +208,7 @@ export function RegistrationDocsPage() {
           })}
         </div>
       </SectionCard>
+      <FilePreviewModal file={preview} onClose={() => setPreview(null)} />
     </>
   );
 }
@@ -200,13 +222,17 @@ interface DocRowProps {
   fileName?: string;
   /** 辨識中：檔名位置改顯示進度，按鈕暫時停用 */
   recognizing?: boolean;
+  /** 檔案沒存到雲端的原因；空字串代表沒有問題 */
+  saveError?: string;
+  /** 有檔案本體可看才給（舊草稿只有檔名） */
+  onPreview?: () => void;
   onPick: (file: File) => void;
   onClear: () => void;
   /** 接在這一列下方的內容（如登記事項表的辨識摘要卡） */
   extra?: ReactNode;
 }
 
-function DocRow({ title, hint, required, fileName, recognizing, onPick, onClear, extra }: DocRowProps) {
+function DocRow({ title, hint, required, fileName, recognizing, saveError, onPreview, onPick, onClear, extra }: DocRowProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   return (
     <div className='flex flex-col gap-3 py-4 first:pt-0 last:pb-0'>
@@ -214,6 +240,8 @@ function DocRow({ title, hint, required, fileName, recognizing, onPick, onClear,
         <div className='flex min-w-0 items-center gap-3'>
           {recognizing ? (
             <Loader2 size={20} className='shrink-0 animate-spin text-brand-blue' />
+          ) : saveError ? (
+            <TriangleAlert size={20} className='shrink-0 text-semantic-error' />
           ) : fileName ? (
             <CircleCheck size={20} className='shrink-0 text-semantic-success' />
           ) : (
@@ -232,6 +260,11 @@ function DocRow({ title, hint, required, fileName, recognizing, onPick, onClear,
           </div>
         </div>
         <div className='flex shrink-0 gap-2'>
+          {fileName && onPreview && (
+            <Button variant='ghost' size='sm' icon={Eye} onClick={onPreview} className='min-h-11 nav:min-h-0'>
+              預覽
+            </Button>
+          )}
           {fileName && (
             <Button variant='ghost' size='sm' icon={Trash2} disabled={recognizing} onClick={onClear} className='min-h-11 nav:min-h-0'>
               刪除
@@ -256,6 +289,11 @@ function DocRow({ title, hint, required, fileName, recognizing, onPick, onClear,
           }}
         />
       </div>
+      {saveError && (
+        <p role='alert' className='text-xs text-semantic-error'>
+          {saveError}
+        </p>
+      )}
       {extra}
     </div>
   );

@@ -66,7 +66,8 @@ export function deleteDraft(): Promise<unknown> {
   return apiFetch(`/ael/initialization/draft${buildQuery({ companyUuid: COMPANY_UUID })}`, { method: 'DELETE' });
 }
 
-export type DraftFileKind = 'REPORT_SOURCE' | 'VAT_PERIOD';
+/** REGISTRATION＝登記文件，開帳完成後後端仍會保留；其餘隨草稿清除 */
+export type DraftFileKind = 'REPORT_SOURCE' | 'VAT_PERIOD' | 'REGISTRATION';
 
 export interface DraftFileMeta {
   fileId: string;
@@ -75,15 +76,18 @@ export interface DraftFileMeta {
   kind: DraftFileKind;
   /** kind=VAT_PERIOD 時為期別，如 114-01 */
   periodKey: string | null;
+  /** kind=REGISTRATION 時是哪一份登記文件（如 ARTICLES） */
+  docType?: string | null;
   uploadedAt: string;
 }
 
-/** 上傳原件；VAT_PERIOD 必須帶 periodKey */
-export function uploadDraftFile(file: File, kind: DraftFileKind, periodKey?: string): Promise<DraftFileMeta> {
+/** 上傳原件；VAT_PERIOD 必須帶 periodKey、REGISTRATION 必須帶 docType */
+export function uploadDraftFile(file: File, kind: DraftFileKind, periodKey?: string, docType?: string): Promise<DraftFileMeta> {
   const formData = new FormData();
   formData.append('companyUuid', COMPANY_UUID);
   formData.append('kind', kind);
   if (periodKey) formData.append('periodKey', periodKey);
+  if (docType) formData.append('docType', docType);
   formData.append('file', file);
   return apiFetch<DraftFileMeta>('/ael/initialization/draft/files', { method: 'POST', body: formData });
 }

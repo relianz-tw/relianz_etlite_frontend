@@ -2,7 +2,6 @@
 
 import { useRef, useState } from 'react';
 import { getIdentifyErrorMessage, identifyCit } from '@/api/peit';
-import { compressToJpegFile } from '@/lib/imageToJpeg';
 import { normalizeDateToIso } from '@/lib/utils';
 import { useInitialization } from '../state/InitializationContext';
 import type { InitializationState, Partner } from '../state/initializationReducer';
@@ -25,13 +24,8 @@ import {
 } from '../reports';
 import { isLimitedCompany } from '../reports/registrationDocs';
 import { toRowValues, toValueMap } from '../reports/identifiedValues';
+import { isImageFile, toUploadFile } from './registrationUpload';
 import { loadFormMetadata } from './useFormMetadata';
-
-const IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'heic', 'heif'];
-
-function getExtension(name: string): string {
-  return name.split('.').pop()?.toLowerCase() ?? '';
-}
 
 /** notice：辨識沒抓到東西或檔案太大，只提醒不阻擋，使用者仍可直接往下一步手動填 */
 type IdentifyStatus = 'idle' | 'recognizing' | 'notice' | 'error';
@@ -83,9 +77,7 @@ export function useRegistrationIdentify(): RegistrationIdentify {
     if (!spec) return;
 
     const isPdf = originalFile.type === 'application/pdf';
-    // HEIC 常拿到空的 file.type，圖片一律以副檔名判斷
-    const isImage = IMAGE_EXTENSIONS.includes(getExtension(originalFile.name));
-    if (!isPdf && !isImage) {
+    if (!isPdf && !isImageFile(originalFile)) {
       setDocState(docCode, { status: 'notice', message: '這個格式無法辨識，檔案已保留，請於後面的頁面手動填寫' });
       return;
     }
@@ -94,7 +86,7 @@ export function useRegistrationIdentify(): RegistrationIdentify {
     setConflicts(prev => ({ ...prev, [docCode]: [] }));
     try {
       // 圖片先壓縮成 JPG 再送；選檔時圖片不擋大小，以壓縮後的實際檔案為準
-      const file = isImage ? await compressToJpegFile(originalFile) : originalFile;
+      const file = await toUploadFile(originalFile);
       if (file.size > IDENTIFY_MAX_SIZE_MB * 1024 * 1024) {
         setDocState(docCode, { status: 'notice', message: `檔案超過 ${IDENTIFY_MAX_SIZE_MB}MB 無法辨識，檔案已保留，請於後面的頁面手動填寫` });
         return;

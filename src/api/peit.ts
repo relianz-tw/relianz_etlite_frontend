@@ -328,6 +328,26 @@ export function identifyCit(file: File, openingYear: number, page?: number): Pro
   });
 }
 
+export interface RegistrationClassifyResult {
+  pageCount: number;
+  /** 每份登記文件在原檔的哪幾頁（實體頁碼，從 1 起）；docCode 與登記文件頁的清單相同 */
+  docs: { docCode: string; pages: number[] }[];
+  /** 認不出是哪一份的頁 */
+  unassignedPages: number[];
+}
+
+/** 登記文件合併檔認頁：只回每一頁屬於哪一份文件，不讀欄位、不存檔（PDF，14MB、50 頁以內） */
+export function classifyRegistrationDocs(file: File): Promise<RegistrationClassifyResult> {
+  const formData = new FormData();
+  formData.append('companyUuid', COMPANY_UUID);
+  formData.append('file', file);
+  return apiFetch<RegistrationClassifyResult>('/ael/peit/registration/classify', {
+    method: 'POST',
+    body: formData,
+    signal: AbortSignal.timeout(180_000),
+  });
+}
+
 /** metadata 規格類錯誤：後端的欄位表與這份文件對不上（整支請求層級與單表 errorCode 都可能出現） */
 export const IDENTIFY_METADATA_ERROR_CODE = '0006';
 
