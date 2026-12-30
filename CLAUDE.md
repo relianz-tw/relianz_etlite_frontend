@@ -162,3 +162,30 @@ tailwind.config.js        # 設計 token（colors/screens/fontFamily 等）
 - UI 有變更時，回報完成前要在瀏覽器（claude-in-chrome 或 Playwright）打開受影響的頁面確認結果，包含一個失敗情境。
 - 需要登入、部署或缺資料而無法驗證時，請我登入，或明確列出哪些項目沒有驗證。
 - 不要自己輸入任何帳號密碼。
+
+## 部署提醒
+
+我提到部署、上線、更新 staging／正式機，或要合併到正式分支時，先主動列出下面的提醒，逐項標明「已確認／未確認／不適用」，再給指令。未確認的不要當成已完成。
+
+**共通**
+
+- 先列出這次會帶上去的 commit 與檔案（`git log`／`git diff --stat 線上版本..要上的版本`），有不該上的內容就先停下來問我。
+- 前後端有相依時，順序是：資料庫 → 後端 → 前端。前端用到的新 API，要先確認後端的**正式分支**有，且正式機已部署。
+- 新增或改過的環境變數，要確認目標機器已設定。只核對變數名稱，不要印出或寫下值。
+- 部署前記下目前的 commit 並保留可還原的版本；build 或 migration 失敗就停止，不要重啟服務。
+- staging 測試前，先確認 staging 真的是新版，再開始測。
+- 部署後要實際操作受影響的功能，不能只看 HTTP 200；沒驗證的項目要列出來。
+- hotfix 上線後，要確認正式分支與開發分支都有這個修正。
+- 正式機由我操作：給我指令，不要自己連線或部署。
+- 本機若有 `~/Desktop/部署記事.md`，部署前先讀（目前待辦與各專案狀況），完成後提醒我更新。
+
+**本專案**
+
+- 分支：`develop` → 測試環境，`main` → 正式。
+- 指令：dev 用 `npm run build-dev`，staging 用 `npm run build-staging`，正式用 `npm run build`。
+- repo 裡沒有 `.env.production`，正式機的變數要在機器上設定，build 前逐一核對名稱。
+- 正式環境**不可**設 `NEXT_PUBLIC_ENABLE_DATE_SIMULATOR=true`（會顯示測試用的模擬日期）。
+- 確認目標機器有 `TEAMS_WEBHOOK_URL`：沒設定時不會報錯，只會收不到通知。
+- 用 `package-lock.json` 安裝（`npm ci`），不要混用 pnpm／yarn。
+- 用到新 API 時，要確認 `relianz_etlite_backend` 在目標環境已部署。
+- `NEXT_PUBLIC_*` 在 build 時就寫進程式，改了要重新 build，只重啟沒有用。機器上的 `.env.local` 會蓋過 `.env.production`。
