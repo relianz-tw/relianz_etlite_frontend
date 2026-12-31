@@ -6,13 +6,14 @@ import Pagination from '@/components/ui/Pagination';
 import SectionCard from '@/components/ui/SectionCard';
 import StepNumber from '@/components/ui/StepNumber';
 import type { OfficialSubjectDto } from '@/api/types';
-import SubjectPicker, { type SubjectOption } from '@/components/ui/SubjectPicker';
+import type { SubjectOption } from '@/components/ui/SubjectPicker';
 import { isBankLinkedParent } from '@/components/ui/useChildSubjects';
 import { getFriendlyErrorMessage } from '@/lib/errors';
 import { ArrowRight, FileSpreadsheet, Layers, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { findDefaultBankChild, useBankParentPicks } from '../bankParentPicks';
 import type { JournalImportController } from '../useJournalImport';
+import { JournalSubjectPicker } from './JournalSubjectPicker';
 import { SearchBox } from './SearchBox';
 import { useServerPage } from './useServerPage';
 
@@ -60,8 +61,8 @@ interface SubjectMappingProps {
 
 /**
  * 檢查結果：原檔用到的每個會計科目（含銀行存款）都要對應到系統科目。
- * 系統推薦的先帶入並標綠框，使用者可用科目選擇器改選；銀行存款只能選「銀行存款」母科目（實際帶預設帳戶的子科目），或建立銀行帳戶時產生的子科目。
- * 其他科目可在選擇器內新增自建子科目。
+ * 系統推薦的先帶入並標綠框，使用者可用科目選單改選；銀行存款只能選「銀行存款」母科目（實際帶預設帳戶的子科目），或建立銀行帳戶時產生的子科目。
+ * 其他科目可在選單內新增自建子科目。
  */
 export function SubjectMapping({ controller, stepNumber, onAddBankAccount, addBankAccountHint }: SubjectMappingProps) {
   const { batch, summary, listStamp, chooseSubject, refreshSubjects, acceptSuggestions, recognize, working } = controller;
@@ -217,15 +218,13 @@ export function SubjectMapping({ controller, stepNumber, onAddBankAccount, addBa
               </div>
               <ArrowRight aria-hidden='true' size={18} className='hidden self-center text-neutral-mid nav:block' />
               <div className='flex min-w-0 flex-col gap-1.5'>
-                <SubjectPicker
+                <JournalSubjectPicker
                   value={choice ? (shownParent ? { id: choice.officialAccountingSubjectId, subjectCode: shownParent.subjectCode, name: shownParent.name } : toOption(choice)) : null}
                   onChange={(option, subject) => pick(row, option, subject)}
                   // 失效的列只是暫時顯示推薦，還沒套用，不標綠框；選母科目是使用者自己選的，也不標
-                  aiPicked={!row.chosenInvalid && !shownParent && isSameChoice(choice, row.suggestion)}
+                  suggested={!row.chosenInvalid && !shownParent && isSameChoice(choice, row.suggestion)}
                   bankDepositOnly={row.isBank}
-                  manageChildren
                   onChildrenChanged={refreshSubjects}
-                  onAddBankAccount={onAddBankAccount}
                   title={`選擇「${name}」對應的科目`}
                 />
                 {shownParent && choice && <p className='text-xs text-neutral-mid'>會記入預設帳戶：{choice.name}</p>}
