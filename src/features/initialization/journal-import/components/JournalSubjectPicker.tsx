@@ -10,6 +10,7 @@ import { useIsNavDesktop } from '@/lib/useNavBreakpoint';
 import { ChevronDown, Search, SearchX, X, Zap } from 'lucide-react';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { searchSubjects } from '../subjectSearch';
 import { JournalSubjectGroup } from './JournalSubjectGroup';
 
 /** 銀行存款的公版母科目代號 */
@@ -122,11 +123,7 @@ export function JournalSubjectPicker({ value, onChange, suggested, bankDepositOn
   }, [open, isDesktop]);
 
   const q = query.trim();
-  const options = useMemo(() => {
-    if (!q) return subjects;
-    const matches = (s: { subjectCode: string; name: string }) => s.subjectCode.includes(q) || s.name.includes(q);
-    return subjects.filter(s => matches(s) || s.children?.some(matches));
-  }, [subjects, q]);
+  const options = useMemo(() => searchSubjects(subjects, q), [subjects, q]);
 
   const commit = (subject: OfficialSubjectDto) => {
     onChange({ id: subject.id, subjectCode: subject.subjectCode, name: subject.name }, subject);
