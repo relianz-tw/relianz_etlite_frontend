@@ -31,10 +31,12 @@ interface Options {
   onCreated: (parent: OfficialSubjectDto, child: SubjectChildDto) => void;
   /** 改名、停用、啟用成功：已選用該子科目的畫面需要重新讀取 */
   onChanged?: () => void;
+  /** 重新啟用成功後直接選用；不傳就只更新清單。送出後面板已關閉則不會呼叫 */
+  onEnabled?: (parent: OfficialSubjectDto, child: SubjectChildDto) => void;
 }
 
 /** 科目選擇器內管理自建子科目：新增、改名、停用／啟用（銀行連動的子科目由銀行帳戶管理，不在此處理） */
-export function useChildSubjects({ updateChildren, onCreated, onChanged }: Options) {
+export function useChildSubjects({ updateChildren, onCreated, onChanged, onEnabled }: Options) {
   const [inactive, setInactive] = useState<CompanySubjectDto[]>([]);
   const [inactiveError, setInactiveError] = useState('');
   const [editing, setEditing] = useState<Editing>(null);
@@ -101,15 +103,18 @@ export function useChildSubjects({ updateChildren, onCreated, onChanged }: Optio
       onChanged?.();
     });
 
-  const enable = (parent: OfficialSubjectDto, subject: CompanySubjectDto) =>
-    run(subject.uuid, async () => {
+  const enable = (parent: OfficialSubjectDto, subject: CompanySubjectDto) => {
+    const session = sessionRef.current;
+    return run(subject.uuid, async () => {
       const updated = await setCompanySubjectActive(subject.uuid, true);
       setInactive(prev => prev.filter(s => s.uuid !== subject.uuid));
       updateChildren(parent.id, children =>
         [...children, toChild(updated)].sort((a, b) => a.subjectCode.localeCompare(b.subjectCode, undefined, { numeric: true })),
       );
       onChanged?.();
+      if (sessionRef.current === session) onEnabled?.(parent, toChild(updated));
     });
+  };
 
   return { inactive, inactiveError, loadInactive, editing, startEdit, reset, busy, error, add, rename, disable, enable };
 }

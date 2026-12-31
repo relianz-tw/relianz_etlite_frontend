@@ -1,9 +1,9 @@
 'use client';
 
 import type { OfficialSubjectDto, SubjectChildDto } from '@/api/types';
-import { AddChildForm, RenameChildForm, RowAddButton, RowError } from '@/components/ui/SubjectChildControls';
+import { RenameChildForm, RowError } from '@/components/ui/SubjectChildControls';
 import type { SubjectOption } from '@/components/ui/SubjectPicker';
-import { canAddChild, type ChildSubjectsManager } from '@/components/ui/useChildSubjects';
+import type { ChildSubjectsManager } from '@/components/ui/useChildSubjects';
 import { fmtCurrency } from '@/lib/utils';
 import { Check, Pencil } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -74,7 +74,6 @@ interface JournalSubjectGroupProps {
 export function JournalSubjectGroup({ subject, value, armedKey, manager, onPick }: JournalSubjectGroupProps) {
   const children = subject.children ?? [];
   const selectedChildUuid = value?.companyAccountingSubjectUuid;
-  const adding = manager.editing?.mode === 'add' && manager.editing.key === subject.subjectCode;
   return (
     <div>
       <SubjectRow
@@ -84,19 +83,7 @@ export function JournalSubjectGroup({ subject, value, armedKey, manager, onPick 
         selected={!selectedChildUuid && value?.subjectCode === subject.subjectCode}
         armed={armedKey === subject.subjectCode}
         onClick={() => onPick(subject)}
-        action={
-          canAddChild(subject) && (
-            <RowAddButton label={`在「${subject.name}」底下新增子科目`} disabled={manager.busy} onClick={() => manager.startEdit({ mode: 'add', key: subject.subjectCode })}>
-              新增子科目
-            </RowAddButton>
-          )
-        }
       />
-      {adding && (
-        <Branch last={children.length === 0} cornerClassName='h-7'>
-          <AddChildForm manager={manager} parent={subject} indentClassName={CHILD_INDENT} />
-        </Branch>
-      )}
       {children.map((child, index) => {
         const renaming = manager.editing?.mode === 'rename' && manager.editing.key === child.uuid;
         return (
