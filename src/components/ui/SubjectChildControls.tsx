@@ -7,6 +7,9 @@ import { ChevronDown, Plus } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import type { ChildSubjectsManager } from './useChildSubjects';
 
+/** 表單與錯誤訊息的預設縮排（對齊 SubjectPicker 的子科目列） */
+const DEFAULT_INDENT = "pl-11 pr-3";
+
 /** 後端限制：去空白後 1 至 128 字 */
 const NAME_MAX = 128;
 
@@ -43,10 +46,10 @@ export function RowAction({ onClick, disabled, label, children }: { onClick: () 
   );
 }
 
-export function RowError({ manager, rowKey }: { manager: ChildSubjectsManager; rowKey: string }) {
+export function RowError({ manager, rowKey, indentClassName = DEFAULT_INDENT }: { manager: ChildSubjectsManager; rowKey: string; indentClassName?: string }) {
   if (manager.error?.key !== rowKey) return null;
   return (
-    <p role="alert" className="pb-2 pl-11 pr-3 text-xs text-semantic-error">
+    <p role="alert" className={`pb-2 text-xs text-semantic-error ${indentClassName}`}>
       {manager.error.message}
     </p>
   );
@@ -61,9 +64,10 @@ interface NameFormProps {
   busy: boolean;
   onSubmit: (name: string) => void;
   onCancel: () => void;
+  indentClassName?: string;
 }
 
-function NameForm({ label, prefix = '', initialName = '', submitText, busy, onSubmit, onCancel }: NameFormProps) {
+function NameForm({ label, prefix = '', initialName = '', submitText, busy, onSubmit, onCancel, indentClassName = DEFAULT_INDENT }: NameFormProps) {
   const [name, setName] = useState(initialName);
   const trimmed = name.trim();
   return (
@@ -74,7 +78,7 @@ function NameForm({ label, prefix = '', initialName = '', submitText, busy, onSu
         e.stopPropagation();
         if (trimmed && !busy) onSubmit(`${prefix}${trimmed}`);
       }}
-      className="flex flex-wrap items-center gap-2 py-2 pl-11 pr-3"
+      className={`flex flex-wrap items-center gap-2 py-2 ${indentClassName}`}
     >
       {prefix && <span className="text-sm text-neutral-dark">{prefix}</span>}
       <TextInput
@@ -100,7 +104,7 @@ function NameForm({ label, prefix = '', initialName = '', submitText, busy, onSu
 const namePrefix = (parent: OfficialSubjectDto) => `${parent.name}-`;
 
 /** 母科目底下的新增表單（按下「新增子科目」後出現） */
-export function AddChildForm({ manager, parent }: { manager: ChildSubjectsManager; parent: OfficialSubjectDto }) {
+export function AddChildForm({ manager, parent, indentClassName }: { manager: ChildSubjectsManager; parent: OfficialSubjectDto; indentClassName?: string }) {
   if (manager.editing?.mode !== 'add' || manager.editing.key !== parent.subjectCode) return null;
   return (
     <>
@@ -111,14 +115,15 @@ export function AddChildForm({ manager, parent }: { manager: ChildSubjectsManage
         busy={manager.busy}
         onSubmit={name => manager.add(parent, name)}
         onCancel={() => manager.startEdit(null)}
+        indentClassName={indentClassName}
       />
-      <RowError manager={manager} rowKey={parent.subjectCode} />
+      <RowError manager={manager} rowKey={parent.subjectCode} indentClassName={indentClassName} />
     </>
   );
 }
 
 /** 取代子科目列的改名表單 */
-export function RenameChildForm({ manager, parent, child }: { manager: ChildSubjectsManager; parent: OfficialSubjectDto; child: SubjectChildDto }) {
+export function RenameChildForm({ manager, parent, child, indentClassName }: { manager: ChildSubjectsManager; parent: OfficialSubjectDto; child: SubjectChildDto; indentClassName?: string }) {
   // 沒有前綴的舊名稱照原樣整個編輯，不強制補上
   const prefix = child.name.startsWith(namePrefix(parent)) ? namePrefix(parent) : '';
   return (
@@ -130,6 +135,7 @@ export function RenameChildForm({ manager, parent, child }: { manager: ChildSubj
       busy={manager.busy}
       onSubmit={name => manager.rename(parent, child, name)}
       onCancel={() => manager.startEdit(null)}
+      indentClassName={indentClassName}
     />
   );
 }
