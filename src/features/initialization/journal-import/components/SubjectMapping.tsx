@@ -21,8 +21,13 @@ const PAGE_SIZE = 10;
 /** 「全部採用系統建議」逐頁讀完整份清單時每頁的筆數（後端上限 200） */
 const FETCH_ALL_PAGE_SIZE = 200;
 
-/** 三欄對照：檔案科目｜箭頭｜系統科目。表頭與每一列共用，確保左右對得整齊 */
-const ROW_GRID = 'nav:grid nav:grid-cols-[minmax(0,1fr)_32px_minmax(0,1.3fr)] nav:items-start nav:gap-3';
+/** 三欄對照：檔案科目｜箭頭｜系統科目。表頭與每一列共用，確保左右對得整齊、同一列等高 */
+const ROW_GRID = 'nav:grid nav:grid-cols-[minmax(0,1fr)_32px_minmax(0,1.3fr)]';
+/** 來源底色，與第一步的欄位對應一致（見 FieldMappingCard）。桌機的列與列之間不留空隙，同一來源的底色才會上下連成一整區 */
+const FILE_AREA = 'bg-surface-warm';
+const SYSTEM_AREA = 'bg-brand-blue/5';
+/** 每一列在各自底色區塊裡的白底小卡 */
+const ROW_CARD = 'flex min-w-0 flex-1 flex-col rounded-md bg-white p-3';
 
 const toOption = (choice: SubjectChoice): SubjectOption => ({
   id: choice.officialAccountingSubjectId,
@@ -160,19 +165,19 @@ export function SubjectMapping({ controller, stepNumber, onAddBankAccount, addBa
 
       <SearchBox value={list.query} onChange={list.setQuery} placeholder='搜尋檔案科目的代號或名稱' />
 
-      <div className={`hidden ${ROW_GRID}`}>
-        <div className='flex items-center gap-2 rounded-md bg-surface-warm px-3 py-2 text-sm font-semibold text-semantic-warm-dark'>
-          <FileSpreadsheet size={16} aria-hidden='true' />
-          您檔案裡的科目
+      {/* 手機：一組一組上下排，組與組之間留空隙；桌機：左右兩個連續的底色區塊 */}
+      <div className='flex flex-col gap-3 nav:gap-0'>
+        <div className={`hidden ${ROW_GRID}`}>
+          <div className={`flex items-center gap-2 p-3 text-sm font-semibold text-semantic-warm-dark ${FILE_AREA} ${list.items.length > 0 ? 'rounded-t-md' : 'rounded-md'}`}>
+            <FileSpreadsheet size={16} aria-hidden='true' />
+            您檔案裡的科目
+          </div>
+          <span />
+          <div className={`flex items-center gap-2 p-3 text-sm font-semibold text-brand-blue ${SYSTEM_AREA} ${list.items.length > 0 ? 'rounded-t-md' : 'rounded-md'}`}>
+            <Layers size={16} aria-hidden='true' />
+            對應的系統科目
+          </div>
         </div>
-        <span />
-        <div className='flex items-center gap-2 rounded-md bg-brand-blue/10 px-3 py-2 text-sm font-semibold text-brand-blue'>
-          <Layers size={16} aria-hidden='true' />
-          對應的系統科目
-        </div>
-      </div>
-
-      <div className='flex flex-col gap-3'>
         {list.items.map(row => {
           // 已選但失效（例如銀行帳戶被停用）的視為沒選，要使用者重選；沒選過的用系統推薦
           const chosen = row.chosenInvalid ? null : row.chosen;
@@ -186,53 +191,60 @@ export function SubjectMapping({ controller, stepNumber, onAddBankAccount, addBa
           const needsAttention = !choice || row.chosenInvalid;
           const attention = row.chosenInvalid ? '先前選的科目已失效（例如子科目或銀行帳戶已停用），請重新選擇' : !choice ? (row.isBank ? '請選擇「銀行存款」或底下的銀行帳戶' : '請選擇對應的系統科目') : '';
           return (
-            <div key={row.fileCode} className={`flex flex-col gap-2 rounded-md bg-surface-off-white p-3 ${ROW_GRID}`}>
-              <div className='flex min-w-0 flex-col gap-1 border-l-[3px] border-brand-tan pl-3'>
-                <span className='flex items-center gap-2 text-sm font-semibold text-neutral-dark'>
-                  {!name && '科目代號'}
-                  <span className='font-mono tabular-nums'>{row.fileCode}</span>
-                  {name}
-                </span>
-                <span className='text-xs text-neutral-mid'>
-                  {row.isBank && '銀行存款科目　'}用於 {row.usageCount.toLocaleString()} 列明細{sides && `（${sides}）`}
-                </span>
-                {row.sampleSummaries?.map(summary => (
-                  <span key={summary} className='truncate text-xs text-neutral-mid' title={summary}>
-                    例：{summary}
+            <div key={row.fileCode} className={`group flex flex-col ${ROW_GRID}`}>
+              <div className={`flex rounded-t-md p-3 nav:rounded-none nav:pt-0 nav:group-last:rounded-b-md ${FILE_AREA}`}>
+                <div className={`${ROW_CARD} gap-1`}>
+                  <span className='flex items-center gap-2 text-sm font-semibold text-neutral-dark'>
+                    {!name && '科目代號'}
+                    <span className='shrink-0 font-mono tabular-nums'>{row.fileCode}</span>
+                    {name && <span className='min-w-0 break-words'>{name}</span>}
                   </span>
-                ))}
-                {needsAttention && (
-                  <span className='flex items-center gap-1 text-xs text-semantic-warm-dark'>
-                    <TriangleAlert size={12} aria-hidden='true' />
-                    {attention}
+                  <span className='text-xs text-neutral-mid'>
+                    {row.isBank && '銀行存款科目　'}用於 {row.usageCount.toLocaleString()} 列明細{sides && `（${sides}）`}
                   </span>
-                )}
-                {failed && (
-                  <span className='flex items-center gap-2 text-xs text-semantic-warm-dark'>
-                    系統辨識失敗，可重新辨識或直接選擇
-                    <button type='button' disabled={busy || recognizing} onClick={() => recognize([row.fileCode])} className='font-semibold text-brand-blue hover:underline disabled:opacity-50'>
-                      重新辨識
-                    </button>
-                  </span>
-                )}
+                  {row.sampleSummaries?.map(summary => (
+                    <span key={summary} className='truncate text-xs text-neutral-mid' title={summary}>
+                      例：{summary}
+                    </span>
+                  ))}
+                  {needsAttention && (
+                    <span className='flex items-center gap-1 text-xs text-semantic-warm-dark'>
+                      <TriangleAlert size={12} aria-hidden='true' />
+                      {attention}
+                    </span>
+                  )}
+                  {failed && (
+                    <span className='flex items-center gap-2 text-xs text-semantic-warm-dark'>
+                      系統辨識失敗，可重新辨識或直接選擇
+                      <button type='button' disabled={busy || recognizing} onClick={() => recognize([row.fileCode])} className='font-semibold text-brand-blue hover:underline disabled:opacity-50'>
+                        重新辨識
+                      </button>
+                    </span>
+                  )}
+                </div>
               </div>
-              <ArrowRight aria-hidden='true' size={18} className='hidden self-center text-neutral-mid nav:block' />
-              <div className='flex min-w-0 flex-col gap-1.5'>
-                <JournalSubjectPicker
-                  value={choice ? (shownParent ? { id: choice.officialAccountingSubjectId, subjectCode: shownParent.subjectCode, name: shownParent.name } : toOption(choice)) : null}
-                  onChange={(option, subject) => pick(row, option, subject)}
-                  // 失效的列只是暫時顯示推薦，還沒套用，不標綠框；選母科目是使用者自己選的，也不標
-                  suggested={!row.chosenInvalid && !shownParent && isSameChoice(choice, row.suggestion)}
-                  bankDepositOnly={row.isBank}
-                  onChildrenChanged={refreshSubjects}
-                  title={`選擇「${name}」對應的科目`}
-                />
-                {shownParent && choice && <p className='text-xs text-neutral-mid'>會記入預設帳戶：{choice.name}</p>}
-                {pickError?.fileCode === row.fileCode && (
-                  <p role='alert' className='text-xs text-semantic-error'>
-                    {pickError.message}
-                  </p>
-                )}
+              {/* 下方留白與小卡相同，箭頭才會對準小卡正中間 */}
+              <div className='hidden items-center justify-center pb-3 nav:flex'>
+                <ArrowRight aria-hidden='true' size={18} className='text-neutral-mid' />
+              </div>
+              <div className={`flex rounded-b-md p-3 nav:rounded-none nav:pt-0 nav:group-last:rounded-b-md ${SYSTEM_AREA}`}>
+                <div className={`${ROW_CARD} justify-center gap-1.5`}>
+                  <JournalSubjectPicker
+                    value={choice ? (shownParent ? { id: choice.officialAccountingSubjectId, subjectCode: shownParent.subjectCode, name: shownParent.name } : toOption(choice)) : null}
+                    onChange={(option, subject) => pick(row, option, subject)}
+                    // 失效的列只是暫時顯示推薦，還沒套用，不標綠框；選母科目是使用者自己選的，也不標
+                    suggested={!row.chosenInvalid && !shownParent && isSameChoice(choice, row.suggestion)}
+                    bankDepositOnly={row.isBank}
+                    onChildrenChanged={refreshSubjects}
+                    title={`選擇「${name}」對應的科目`}
+                  />
+                  {shownParent && choice && <p className='text-xs text-neutral-mid'>會記入預設帳戶：{choice.name}</p>}
+                  {pickError?.fileCode === row.fileCode && (
+                    <p role='alert' className='text-xs text-semantic-error'>
+                      {pickError.message}
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
           );
