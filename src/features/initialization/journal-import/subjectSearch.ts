@@ -51,13 +51,14 @@ const matchSubject = (subject: { subjectCode: string; name: string }, query: str
 /**
  * 依關鍵字篩選並排序科目：完全相符 → 連續相符 → 跳字相符 → 字序顛倒，同一級維持原本順序。
  * 母科目與底下的子科目算一組，以組內最相符的那個排序；整組照原樣回傳，不拆開也不調整組內順序。
+ * parentsOnly 為 true 時只比對母科目（選母科目時用，畫面上看不到子科目）。
  */
-export function searchSubjects(subjects: OfficialSubjectDto[], keyword: string): OfficialSubjectDto[] {
+export function searchSubjects(subjects: OfficialSubjectDto[], keyword: string, parentsOnly = false): OfficialSubjectDto[] {
   const query = normalize(keyword);
   if (!query) return subjects;
   return subjects
     .flatMap(subject => {
-      const ranks = [subject, ...(subject.children ?? [])].map(item => matchSubject(item, query)).filter((rank): rank is MatchRank => rank !== null);
+      const ranks = [subject, ...(parentsOnly ? [] : subject.children ?? [])].map(item => matchSubject(item, query)).filter((rank): rank is MatchRank => rank !== null);
       return ranks.length > 0 ? [{ subject, rank: Math.min(...ranks) }] : [];
     })
     .sort((a, b) => a.rank - b.rank)

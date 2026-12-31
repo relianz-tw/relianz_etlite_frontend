@@ -7,10 +7,11 @@ import type { SubjectOption } from '@/components/ui/SubjectPicker';
 import { useChildSubjects } from '@/components/ui/useChildSubjects';
 import { getFriendlyErrorMessage } from '@/lib/errors';
 import { useIsNavDesktop } from '@/lib/useNavBreakpoint';
-import { ChevronDown, Search, SearchX, X, Zap } from 'lucide-react';
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ChevronDown, Plus, Search, SearchX, X, Zap } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { searchSubjects } from '../subjectSearch';
+import { AddChildSubjectPanel, addChildStepTitle, type AddChildDraft } from './AddChildSubjectPanel';
 import { JournalSubjectGroup } from './JournalSubjectGroup';
 
 /** 銀行存款的公版母科目代號 */
@@ -36,16 +37,20 @@ interface JournalSubjectPickerProps {
 
 /**
  * 日記帳匯入「科目對應」專用的科目選單：只有搜尋與完整科目表，打開時定位到目前選的科目。
+ * 最下方可新增子科目，在同一個面板內切換步驟（見 AddChildSubjectPanel）。
  * 桌機為下拉面板，手機為全螢幕選擇頁。其他頁面用的是共用的 SubjectPicker，兩者互不影響。
  */
 export function JournalSubjectPicker({ value, onChange, suggested, bankDepositOnly, onChildrenChanged, title }: JournalSubjectPickerProps) {
   const isDesktop = useIsNavDesktop();
-  const titleId = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [subjects, setSubjects] = useState<OfficialSubjectDto[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  /** 讀取失敗後按「重新讀取」就加一 */
+  const [reloadCount, setReloadCount] = useState(0);
+  /** 新增子科目進行到哪裡；null 為科目列表 */
+  const [adding, setAdding] = useState<AddChildDraft | null>(null);
   /** 手機第一次點選、等待確認的列（母科目代號或子科目 uuid） */
   const [armedKey, setArmedKey] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -54,6 +59,7 @@ export function JournalSubjectPicker({ value, onChange, suggested, bankDepositOn
     updateChildren: (parentId, update) => setSubjects(list => list.map(s => (s.id === parentId ? { ...s, children: update(s.children ?? []) } : s))),
     onCreated: (parent, child) => commitChild(parent, child),
     onChanged: onChildrenChanged,
+    onEnabled: (parent, child) => commitChild(parent, child),
   });
 
   // 每次打開都重新讀取：同一頁有多個選單，子科目可能剛在別列新增或改名
@@ -73,20 +79,22 @@ export function JournalSubjectPicker({ value, onChange, suggested, bankDepositOn
     return () => {
       cancelled = true;
     };
-  }, [open, bankDepositOnly]);
+  }, [open, bankDepositOnly, reloadCount]);
 
-  // 打開（或清掉搜尋）時捲到目前選的科目，上方留兩列讓人看得到前後文；搜尋時回到最上面
+  const inList = adding === null;
+  // 打開（或清掉搜尋、從新增子科目返回）時捲到目前選的科目，上方留兩列讓人看得到前後文；搜尋時回到最上面
   useLayoutEffect(() => {
     const list = listRef.current;
     if (!list || loading) return;
     const row = query ? null : list.querySelector<HTMLElement>('[data-selected="true"]');
     list.scrollTop = row ? list.scrollTop + row.getBoundingClientRect().top - list.getBoundingClientRect().top - row.offsetHeight * 2 : 0;
-  }, [open, loading, query]);
+  }, [open, loading, query, inList]);
 
   const close = () => {
     setOpen(false);
     setQuery('');
     setArmedKey(null);
+    setAdding(null);
     childManager.reset();
   };
 
@@ -97,15 +105,43 @@ export function JournalSubjectPicker({ value, onChange, suggested, bankDepositOn
     setOpen(true);
   };
 
+  const startAdding = () => {
+    setArmedKey(null);
+    childManager.startEdit(null);
+    setAdding({ parent: null, name: '' });
+    // 名稱重複時要靠這份清單分辨是不是和已停用的同名；讀不到也不擋新增
+    void childManager.loadInactive();
+  };
+
+  const reload = () => {
+    setLoading(true);
+    setError('');
+    setReloadCount(n => n + 1);
+    void childManager.loadInactive();
+  };
+
+  /** 新增子科目退回上一步；送出中不能退，否則使用者會以為已經取消 */
+  const backFromAdding = () => {
+    if (childManager.busy) return;
+    childManager.startEdit(null);
+    setAdding(prev => (prev?.parent ? { ...prev, parent: null } : null));
+  };
+
   // 監聽只在開關時註冊，用 ref 讀取最新的狀態
   const onEscapeRef = useRef(close);
-  onEscapeRef.current = () => (childManager.editing ? childManager.startEdit(null) : close());
+  onEscapeRef.current = () => {
+    if (adding) backFromAdding();
+    else if (childManager.editing) childManager.startEdit(null);
+    else close();
+  };
   useEffect(() => {
     if (!open) return;
-    // 正在輸入子科目名稱時 Escape 只取消輸入；在 capture 階段攔下，避免外層一起被關掉
+    // 正在新增或改名時 Escape 只退回上一步；在 capture 階段攔下，避免外層一起被關掉
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       e.stopPropagation();
+      // 輸入法選字中的 Escape 是取消選字
+      if (e.isComposing) return;
       onEscapeRef.current();
     };
     document.addEventListener('keydown', onKeyDown, true);
@@ -167,7 +203,7 @@ export function JournalSubjectPicker({ value, onChange, suggested, bankDepositOn
     </button>
   );
 
-  const panel = (
+  const listPanel = (
     <div className='flex min-h-0 flex-1 flex-col'>
       <div className='flex shrink-0 items-center gap-2 border-b border-neutral-blue-gray/30 px-3 py-2'>
         <Search aria-hidden='true' size={15} className='shrink-0 text-neutral-mid' />
@@ -207,14 +243,47 @@ export function JournalSubjectPicker({ value, onChange, suggested, bankDepositOn
           </div>
         )}
       </div>
+
+      {/* 銀行存款列只能選銀行帳戶，底下的子科目由銀行帳戶產生 */}
+      {!bankDepositOnly && (
+        <div className='shrink-0 border-t border-neutral-blue-gray/40 bg-brand-blue/5 pb-[env(safe-area-inset-bottom)]'>
+          <button
+            type='button'
+            disabled={childManager.busy}
+            onClick={startAdding}
+            className='flex min-h-12 w-full items-center gap-2 px-3 text-sm font-semibold text-brand-blue transition-colors hover:bg-brand-blue/10 disabled:cursor-not-allowed disabled:opacity-45 nav:min-h-11'
+          >
+            <Plus aria-hidden='true' size={16} />
+            新增子科目
+          </button>
+        </div>
+      )}
     </div>
   );
+
+  const panel = adding ? (
+    <AddChildSubjectPanel
+      draft={adding}
+      onDraftChange={setAdding}
+      onBack={backFromAdding}
+      onCancel={() => setAdding(null)}
+      subjects={subjects}
+      loading={loading}
+      error={error}
+      onReload={reload}
+      manager={childManager}
+      isDesktop={isDesktop}
+    />
+  ) : (
+    listPanel
+  );
+  const panelLabel = adding ? addChildStepTitle(adding) : title;
 
   if (isDesktop) {
     return (
       <Popover open={open} onOpenChange={handleOpenChange}>
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-        <PopoverContent aria-label={title} className='w-[max(var(--radix-popover-trigger-width),320px)]' onEscapeKeyDown={e => e.preventDefault() /* Escape 統一由上方監聽處理 */}>
+        <PopoverContent aria-label={panelLabel} className='w-[max(var(--radix-popover-trigger-width),320px)]' onEscapeKeyDown={e => e.preventDefault() /* Escape 統一由上方監聽處理 */}>
           {panel}
         </PopoverContent>
       </Popover>
@@ -225,15 +294,16 @@ export function JournalSubjectPicker({ value, onChange, suggested, bankDepositOn
       {trigger}
       {open &&
         createPortal(
-          <div role='dialog' aria-modal='true' aria-labelledby={titleId} className='fixed inset-0 z-[90] flex flex-col bg-white'>
-            <div className='flex h-14 shrink-0 items-center justify-between border-b border-neutral-blue-gray/30 px-4'>
-              <span id={titleId} className='truncate font-notoSerif text-base font-semibold text-neutral-dark'>
-                {title}
-              </span>
-              <button type='button' onClick={close} className='min-h-11 shrink-0 px-2 text-sm text-neutral-mid hover:text-neutral-dark'>
-                取消
-              </button>
-            </div>
+          <div role='dialog' aria-modal='true' aria-label={panelLabel} className='fixed inset-0 z-[90] flex flex-col bg-white'>
+            {/* 新增子科目的步驟有自己的標題列（含返回鍵） */}
+            {!adding && (
+              <div className='flex h-14 shrink-0 items-center justify-between border-b border-neutral-blue-gray/30 px-4'>
+                <span className='truncate font-notoSerif text-base font-semibold text-neutral-dark'>{title}</span>
+                <button type='button' onClick={close} className='min-h-11 shrink-0 px-2 text-sm text-neutral-mid hover:text-neutral-dark'>
+                  取消
+                </button>
+              </div>
+            )}
             {panel}
           </div>,
           document.body,

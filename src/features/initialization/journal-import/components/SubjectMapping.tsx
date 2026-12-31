@@ -148,7 +148,7 @@ export function SubjectMapping({ controller, stepNumber, onAddBankAccount, addBa
       </div>
       <p className='text-sm leading-relaxed text-neutral-dark'>
         檔案裡用到的每個科目，都要對應到系統的會計科目。系統已自動套用推薦（<strong className='text-semantic-success'>綠框</strong>），您可以直接改選。
-        想分得更細，可以在科目右側新增子科目。銀行科目選「銀行存款」會記入預設帳戶，也可以選底下的銀行帳戶分開記。
+        想分得更細，可以在科目選單最下方新增子科目。銀行科目選「銀行存款」會記入預設帳戶，也可以選底下的銀行帳戶分開記。
       </p>
 
       <div className='flex flex-wrap items-center gap-2'>
